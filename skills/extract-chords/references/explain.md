@@ -28,7 +28,7 @@ Rules:
 
 - **Ground every claim in the JSON:** the numeral, role, target, next chord and bass. Music theory explains why those facts work. It never adds facts the JSON does not contain. The analyzer knows nothing about melody, lyrics, instrumentation or phrase boundaries, so claim none of them.
 - **Be brief:** one to three sentences per move.
-- **Flag shaky labels.** The chords are extracted automatically and can be wrong. When a highlight hinges on one label, and its segment is not `edited`, name that segment's `candidates[1]` (and `[2]`) as the alternative reading, e.g. a borrowed `iv` that could be a misheard `IV`. A candidate on the same notes as `chord` (`A:min6` beside `F#:hdim7`) is a spelling, not an alternative; see `moves.md`. Never state percentages or confidence numbers. The candidates are the recognizer's own ranking (the DSP's template scores or the model's), never probabilities.
+- **Flag shaky labels.** The chords are extracted automatically (in a `chord-reader` timeline, read by an agent) and can be wrong. When a highlight hinges on one label, and its segment is not `edited`, name that segment's `candidates[1]` (and `[2]`) as the alternative reading, e.g. a borrowed `iv` that could be a misheard `IV`. A candidate on the same notes as `chord` (`A:min6` beside `F#:hdim7`) is a spelling, not an alternative; see `moves.md`. Never state percentages or confidence numbers. The candidates are the recognizer's own ranking (the DSP's template scores or the model's), never probabilities. In a `chord-reader` timeline `candidates[1:]` are the base engine's labels for the span, those covering the most beats first, then its other candidates.
 - **Write chords the way musicians do:** `C:maj` → C, `A:min` → Am, `G:7` → G7, `F:maj7` → Fmaj7, `D:min7` → Dm7, `G:min6` → Gm6, `F#:hdim7` → F♯m7♭5, `C#:dim7` → C♯dim7, `G:sus4` → Gsus4, `C:aug` → Caug, `B:dim` → Bdim, `C:sus2` → Csus2, `A:sus4(b7)` → A7sus4, `C:maj(9)` → Cadd9, `A:min(9)` → Amadd9, and `C:maj` over bass `E` → C/E. Respell sharps as the key and numeral require. `A#:maj` is B♭ major, and a `bVII` in C is B♭, not A♯. The spelling rules are in `spelling.md`.
 - **Write times as m:ss** from `start_time`.
 - **Answer in the user's language.**
@@ -52,9 +52,9 @@ Moves worth noticing
 - **Key line:** the whole-song `global_key`, as in the shape above. When `key_regions` has several regions, add a line "Regions: E major → G major (0:47) → …"; `global_key` need not be any region's key.
 - **Progression line:** the numerals of the chord runs in order, with each segment's inversion figure. Collapse immediate repeats. Mark each key change with the new key and its time in brackets: "… – V7 – I [G major, 0:47] vi – …". Numerals after a mark are relative to the new key. For a long song, show the first 16 and say that it continues.
 - **Highlights:** list them in time order.
-- **Caveat line:** `<engine>` comes from `generator.engine`: its name and `version` for `lv-chordia` ("extracted automatically by lv-chordia 1.1.0"), and "chordotomy's DSP front end" for `dsp` and for a file below schema 6.
+- **Caveat line:** `<engine>` comes from `generator.engine`: its name and `version` for `lv-chordia` ("extracted automatically by lv-chordia 1.1.0"), and "chordotomy's DSP front end" for `dsp` and for a file below schema 6. For `chord-reader`, replace "extracted automatically by <engine>" with "read by an agent from a note transcription, on the beats of <base engine>'s analysis", `<base engine>` named as `<engine>` is, from `generator.base_engine`.
 
 Then offer follow-ups:
 
-- re-analyzing in another key, written to a new file, if the estimate looks wrong (SKILL.md, "A key the user states");
+- re-analyzing in another key, written to a new file, if the estimate looks wrong, unless the timeline is edited or a `chord-reader`'s (SKILL.md, "A key the user states");
 - explaining any passage in more depth.

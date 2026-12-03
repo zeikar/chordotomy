@@ -50,7 +50,7 @@ Common ones:
 
 These also have `role: secondary_dominant`. The chord is vii°, vii°7 or viiø7 of the chord named in `target`: its root sits a half step below the target's root and leads up into it, the way the leading tone leads to the tonic. Like a dominant seventh it holds a tritone, which resolves onto the target.
 
-The analyzer gives this label only when the next chord is diatonic on the target's root, so a `vii°/x`, `vii°7/x` or `viiø7/x` is always resolved, in the terms above. A diminished chord that swerves, or hangs over `N`, gets no target: it keeps its plain numeral (`#ivø7`, `#i°7`, `#i°`, `#iv°`) and is chromatic or borrowed. Judge where it goes as you would for a dominant. An `ø7` sets up the chord a half step above its root. A `°7` is spelled by the next chord only when one of its notes is a half step below that chord's root, or when the next chord is a `°7` on the same notes; otherwise its root is one of four spellings, so call it a passing or common-tone diminished chord and name no target.
+The analyzer gives this label only when the next chord is diatonic on the target's root, so a `vii°/x`, `vii°7/x` or `viiø7/x` is always resolved, in the terms above. A diminished chord that swerves, or hangs over `N`, gets no target: it keeps its plain numeral (`#ivø7`, `#i°7`, `#i°`, `#iv°`) and is chromatic or borrowed. Judge where it goes as you would for a dominant. An `ø7` sets up the chord a half step above its root. A `°7` (in an analyzer timeline; a `chord-reader` keeps the reader's spelling) is spelled by the next chord only when one of its notes is a half step below that chord's root, or when the next chord is a `°7` on the same notes; otherwise its root is one of four spellings, so call it a passing or common-tone diminished chord and name no target.
 
 Common in J-pop, as passing chords in major:
 
@@ -58,7 +58,7 @@ Common in J-pop, as passing chords in major:
 - **`viiø7/V` → `V`:** `#ivø7`, F♯m7♭5 → G in C, a push into the dominant.
 - **`vii°/x`:** the same with the triad, `#i°`, C♯dim → Dm in C. A diminished triad has one root, so it is never respelled, and it is labelled only when the next chord is diatonic on the half step above its root. C♯dim → C is a plain chromatic `#i°`, with no target.
 
-The analyzer spells a dim7 or a m6 by where it leads. A dim7's four notes are the notes of three other dim7s (C♯dim7, Edim7, Gdim7 and B♭dim7 sound the same), and a m6 has the notes of the m7♭5 a minor third below (Am6 is F♯m7♭5). When one of them leads into the next chord, the JSON names that one, unless an m6's own root is heard in the bass. The viewer doesn't respell: an `edited` chord is spelled as the user picked it, and a chord left alone keeps its spelling when the user changes the chord after it. So a `candidates` entry with the same notes as `chord` is not a different sound, only the same notes spelled from another root. Don't present it as a misheard chord.
+The analyzer spells a dim7 or a m6 by where it leads (a `chord-reader` timeline keeps the reader's spelling). A dim7's four notes are the notes of three other dim7s (C♯dim7, Edim7, Gdim7 and B♭dim7 sound the same), and a m6 has the notes of the m7♭5 a minor third below (Am6 is F♯m7♭5). When one of them leads into the next chord, the JSON names that one, unless an m6's own root is heard in the bass. The viewer doesn't respell: an `edited` chord is spelled as the user picked it, and a chord left alone keeps its spelling when the user changes the chord after it. So a `candidates` entry with the same notes as `chord` is not a different sound, only the same notes spelled from another root. Don't present it as a misheard chord.
 
 ## Borrowed chords (`role: borrowed`)
 
@@ -109,7 +109,7 @@ Common in minor:
 - **`V+` → `I`** (chromatic): G+ → C in C. The raised fifth (D♯) rises to the third of I (E).
 - **`I+` between `I` and `IV` or `vi`:** C+ in C. The fifth rises chromatically (G – G♯ – A), a passing chord on the tonic. It is never labelled a secondary dominant.
 - **`III+` in minor:** C+ in A minor, diatonic through the harmonic minor's raised leading tone.
-- **The spelling.** C+, E+ and G♯+ are the same notes. The analyzer takes the root from the bass when the bass is on one of them, else the root a fifth above the next chord's root. So a `candidates` entry on the same notes is a spelling, not an alternative.
+- **The spelling.** C+, E+ and G♯+ are the same notes. The analyzer (not a `chord-reader`, whose spelling stands) takes the root from the bass when the bass is on one of them, else the root a fifth above the next chord's root. So a `candidates` entry on the same notes is a spelling, not an alternative.
 
 ## Chromatic chords (`role: chromatic`)
 
@@ -173,9 +173,9 @@ A pedal point is different: the same `bass` held across segments whose `chord` c
 
 `Vsus4` → `V` is a suspension: the fourth (C over G in C) resolves down to the third (B). It decorates V; it is not a substitute dominant.
 
-`V7sus4` is the suspended dominant: the dominant seventh with the fourth in place of the third. Charts often write it as IIm7 over V (Em7/A in D), a voicing with a ninth on top (A–E–G–B–D is A9sus4) that the vocabulary reduces to `A:sus4(b7)`, A7sus4. It resolves to `V7` (the fourth stepping down to the third) and then `I`, or straight to `I`, the sus dominant of J-pop and gospel, where the fourth never resolves. It is diatonic with function `dominant`, so it sits in the progression line; worth a word when it goes straight to `I`. A `7sus4` is never labelled a secondary dominant: it has no third, so no leading tone. The DSP engine never writes it; a `sus4(b7)` comes from the model or a manual edit.
+`V7sus4` is the suspended dominant: the dominant seventh with the fourth in place of the third. Charts often write it as IIm7 over V (Em7/A in D), a voicing with a ninth on top (A–E–G–B–D is A9sus4) that the vocabulary reduces to `A:sus4(b7)`, A7sus4. It resolves to `V7` (the fourth stepping down to the third) and then `I`, or straight to `I`, the sus dominant of J-pop and gospel, where the fourth never resolves. It is diatonic with function `dominant`, so it sits in the progression line; worth a word when it goes straight to `I`. A `7sus4` is never labelled a secondary dominant: it has no third, so no leading tone. The DSP engine never writes it; a `sus4(b7)` comes from the model, a `chord-reader` or a manual edit.
 
-`Isus2` and `Vsus2`: Csus2 → C, the second (D) stepping up to the third or ringing as colour. `Vsus2` is not a substitute dominant. Csus2 and Gsus4 share notes. The DSP engine (`generator.engine.name` `dsp`) never writes `sus2`: a played Csus2 reads as Gsus4 over C or as the triad. The model maps its own `sus2` label directly, so a `sus2` comes from the model or a manual edit, and a candidate on the same notes (Gsus4 beside Csus2) is a spelling, not an alternative.
+`Isus2` and `Vsus2`: Csus2 → C, the second (D) stepping up to the third or ringing as colour. `Vsus2` is not a substitute dominant. Csus2 and Gsus4 share notes. The DSP engine (`generator.engine.name` `dsp`) never writes `sus2`: a played Csus2 reads as Gsus4 over C or as the triad. The model maps its own `sus2` label directly, so a `sus2` comes from the model, a `chord-reader` or a manual edit, and a candidate on the same notes (Gsus4 beside Csus2) is a spelling, not an alternative.
 
 ## When everything is diatonic
 

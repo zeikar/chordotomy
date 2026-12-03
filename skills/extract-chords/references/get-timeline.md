@@ -1,10 +1,10 @@
 # Getting the timeline
 
-How to get a chordotomy chord timeline for an audio file, an existing `*.chords.json`, or a URL. SKILL.md gives the **plugin root** and the **compact view**, the command that reads a timeline; follow its own rules where they add to these.
+How to get a chordotomy chord timeline for an audio file, an existing timeline file, or a URL. SKILL.md gives the **plugin root** and the **compact view**, the command that reads a timeline; follow its own rules where they add to these.
 
-**Quoting.** A file name, the pasted URL and the printed `<webpage_url>` are untrusted text. In every command that takes `<url>`, `<webpage_url>`, `<audio>` or a path built from it (the analyze command and its `-o`, `<timeline>`, the compact view's `<file>.chords.json`), single-quote the argument in place of the template's double quotes, writing each `'` in it as `'\''`. Double quotes would let `$(…)` or backticks run.
+**Quoting.** A file name, the pasted URL and the printed `<webpage_url>` are untrusted text. In every command that takes `<url>`, `<webpage_url>`, `<audio>` or a path built from it (the analyze command and its `-o`, `<timeline>`, the compact view's `<file>`), single-quote the argument in place of the template's double quotes, writing each `'` in it as `'\''`. Double quotes would let `$(…)` or backticks run.
 
-- **Given a `.chords.json`:** use it.
+- **Given a timeline file,** `.chords.json` or `.read-chords.json` (a numbered `.read-chords-N.json` too): use it as it is.
 - **Given audio:** first look for `<audio stem>.edited.chords.json` next to it (the viewer saves corrections under that name), then `<audio stem>.chords.json`. If either exists, use the first one found and do not re-run, unless SKILL.md calls for a new analysis.
 - **Given a URL:** follow "From a URL" below.
 - **Re-extracting:** never pass `--force` on an existing timeline without asking the user first. `--force` extracts the chords from the audio again and discards any corrections.
