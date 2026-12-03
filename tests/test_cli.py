@@ -46,7 +46,7 @@ def test_analyze_writes_the_timeline(clip, tmp_path) -> None:
     result = CliRunner().invoke(app, ["analyze", str(clip), "-o", str(out)])
 
     assert result.exit_code == 0
-    assert "Wrote" in result.stdout
+    assert result.stdout.count("Wrote") == 1
     data = json.loads(out.read_text())
     assert data["schema_version"] == 12
     assert data["source"]["path"] == str(clip)
@@ -522,3 +522,382 @@ def test_fetch_weights_failure_is_an_error_not_a_traceback(monkeypatch) -> None:
     assert result.exit_code == 1
     assert result.stderr.count("error:") == 1
     assert "Traceback" not in result.output
+
+
+@pytest.fixture
+def base_file(base_timeline, tmp_path):
+    path = tmp_path / "song.chords.json"
+    path.write_text(json.dumps(base_timeline([("C:maj", 4), ("G:maj", 4)])), encoding="utf-8")
+    return path
+
+
+@pytest.fixture
+def midi(midi_file):
+    return midi_file([("piano", 0, [(0, 480, 60, 80), (960, 1440, 64, 70)]), (None, 1, [])])
+
+
+@pytest.fixture
+def spans_file(tmp_path):
+    path = tmp_path / "read.txt"
+    path.write_bytes(b"0 4 C:maj/C\n4 8 G:7/B\n")
+    return path
+
+
+def _run(*args):
+    return CliRunner().invoke(app, [str(a) for a in args])
+
+
+def _tree(path):
+    return sorted((p.name, p.read_bytes()) for p in path.iterdir() if p.is_file())
+
+
+def test_notes_writes_the_dump(midi, base_file, tmp_path) -> None:
+    out = tmp_path / "notes.txt"
+
+    result = _run("notes", midi, base_file, "-o", out)
+
+    assert result.exit_code == 0, result.output
+    text = out.read_text(encoding="utf-8")
+    assert text.startswith("=== beat 0  0:00.00\nI piano  ")
+    assert f"Wrote {out}: 8 beats, {text.count(chr(10))} lines, " in result.output
+    assert "kB; instruments: piano" in result.output
+
+
+def test_notes_needs_an_output(midi, base_file) -> None:
+    assert _run("notes", midi, base_file).exit_code == 2
+
+
+def test_notes_does_not_overwrite_and_does_not_mention_force(midi, base_file, tmp_path) -> None:
+    out = tmp_path / "notes.txt"
+    out.write_text("mine")
+
+    result = _run("notes", midi, base_file, "-o", out)
+
+    assert result.exit_code == 1
+    assert "choose another -o path" in result.output
+    assert "--force" not in result.output
+    assert out.read_text() == "mine"
+
+
+def test_notes_reports_a_bad_timeline_before_opening_the_midi(base_file, tmp_path) -> None:
+    base_file.write_text("[]")
+    out = tmp_path / "notes.txt"
+
+    result = _run("notes", tmp_path / "missing.mid", base_file, "-o", out)
+
+    assert result.exit_code == 1
+    assert result.output.startswith(f"error: {base_file}: ")
+    assert "Traceback" not in result.output and not out.exists()
+
+
+def test_notes_reports_a_bad_midi(base_file, tmp_path) -> None:
+    bad = tmp_path / "bad.mid"
+    bad.write_bytes(b"not midi")
+    out = tmp_path / "notes.txt"
+
+    result = _run("notes", bad, base_file, "-o", out)
+
+    assert result.exit_code == 1
+    assert result.output.startswith(f"error: {bad}: ")
+    assert not out.exists()
+
+
+def test_apply_writes_beside_the_timeline_named_for_the_recording(
+    spans_file, base_file, tmp_path
+) -> None:
+    result = _run("apply", spans_file, base_file)
+
+    out = tmp_path / "song.read-chords.json"
+    assert result.exit_code == 0, result.output
+    assert result.output == f"Wrote {out}\n"
+    data = json.loads(out.read_text(encoding="utf-8"))
+    assert data["generator"]["engine"]["name"] == "chord-reader"
+    assert [s["chord"] for s in data["segments"]] == ["C:maj", "G:7"]
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("/music/dir/take 2.final.mp3", "take 2.final.read-chords.json"),
+        ("C:\\music\\song.wav", "song.read-chords.json"),
+        ("noext", "noext.read-chords.json"),
+        ("/music/.hidden", ".hidden.read-chords.json"),
+        ("", "song.read-chords.json"),
+        ("/music/", "song.read-chords.json"),
+    ],
+)
+def test_apply_names_the_output_as_the_viewer_names_a_save(
+    spans_file, base_file, tmp_path, path, expected
+) -> None:
+    _with_source_path(base_file, path)
+
+    result = _run("apply", spans_file, base_file)
+
+    assert result.exit_code == 0, result.output
+    assert (tmp_path / expected).exists()
+
+
+def test_apply_output_overrides(spans_file, base_file, tmp_path) -> None:
+    out = tmp_path / "mine.json"
+
+    assert _run("apply", spans_file, base_file, "-o", out).exit_code == 0
+    assert out.exists() and not (tmp_path / "song.read-chords.json").exists()
+
+
+@pytest.mark.parametrize("target", ["spans", "base", "default", "recording"])
+def test_apply_never_overwrites(spans_file, base_file, tmp_path, target) -> None:
+    recording = tmp_path / "rec.wav"
+    recording.write_bytes(b"audio")
+    default = tmp_path / "song.read-chords.json"
+    default.write_bytes(b"mine")
+    paths = {"spans": spans_file, "base": base_file, "default": default, "recording": recording}
+    before = _tree(tmp_path)
+
+    result = _run("apply", spans_file, base_file, "-o", paths[target])
+
+    assert result.exit_code == 1
+    assert "choose another -o path" in result.output
+    assert "--force" not in result.output
+    assert _tree(tmp_path) == before
+
+
+def test_apply_has_no_force_option(spans_file, base_file) -> None:
+    assert _run("apply", spans_file, base_file, "--force").exit_code == 2
+
+
+def test_apply_writes_utf8(spans_file, base_file, tmp_path) -> None:
+    spans_file.write_text("0 8 B:dim7/B\n")
+
+    assert _run("apply", spans_file, base_file).exit_code == 0
+
+    raw = (tmp_path / "song.read-chords.json").read_bytes()
+    assert "ø".encode() in raw or "°".encode() in raw
+    assert b"\\u00" not in raw
+
+
+@pytest.mark.parametrize("kind", ["symlink", "directory", "missing parent"])
+def test_apply_write_errors_are_errors(spans_file, base_file, tmp_path, kind) -> None:
+    if kind == "symlink":
+        out = tmp_path / "link.json"
+        out.symlink_to(tmp_path / "nowhere")
+    elif kind == "directory":
+        out = tmp_path / "dir"
+        out.mkdir()
+    else:
+        out = tmp_path / "no" / "such" / "out.json"
+
+    result = _run("apply", spans_file, base_file, "-o", out)
+
+    assert result.exit_code == 1
+    assert result.output.startswith("error: ")
+    assert "Traceback" not in result.output
+
+
+def test_apply_reports_a_spans_error_with_its_line(spans_file, base_file, tmp_path) -> None:
+    spans_file.write_text("0 4 C:maj/C\n5 8 G:7/B\n")
+
+    result = _run("apply", spans_file, base_file)
+
+    assert result.exit_code == 1
+    assert result.output == (f"error: {spans_file}: line 2: starts at beat 5, expected 4\n")
+    assert not (tmp_path / "song.read-chords.json").exists()
+
+
+def test_apply_refuses_crlf_spans(spans_file, base_file, tmp_path) -> None:
+    spans_file.write_bytes(b"0 4 C:maj/C\r\n4 8 G:7/B\r\n")
+
+    result = _run("apply", spans_file, base_file)
+
+    assert result.exit_code == 1
+    assert f"error: {spans_file}: line 1: " in result.output
+    assert not (tmp_path / "song.read-chords.json").exists()
+
+
+@pytest.mark.parametrize("problem", ["unreadable", "not utf-8", "bad timeline"])
+def test_apply_reports_a_bad_file_without_a_line(spans_file, base_file, tmp_path, problem) -> None:
+    if problem == "unreadable":
+        spans_file.unlink()
+        culprit = spans_file
+    elif problem == "not utf-8":
+        spans_file.write_bytes(b"\xff\xfe")
+        culprit = spans_file
+    else:
+        base_file.write_text("{}")
+        culprit = base_file
+
+    result = _run("apply", spans_file, base_file)
+
+    assert result.exit_code == 1
+    assert result.output.startswith(f"error: {culprit}: ")
+    assert "line " not in result.output and "Traceback" not in result.output
+    assert not (tmp_path / "song.read-chords.json").exists()
+
+
+def test_notes_and_apply_touch_no_torch(midi, base_file, spans_file, tmp_path, monkeypatch) -> None:
+    blocked = ("torch", "lv_chordia", "beat_this", "torchaudio")
+
+    class Blocker:
+        def find_spec(self, name, path=None, target=None):
+            if name.split(".")[0] in blocked:
+                raise ImportError(f"{name} imported by notes or apply")
+
+    for name in list(sys.modules):
+        if name.split(".")[0] in blocked:
+            monkeypatch.delitem(sys.modules, name)
+    monkeypatch.setattr(sys, "meta_path", [Blocker(), *sys.meta_path])
+
+    assert _run("notes", midi, base_file, "-o", tmp_path / "n.txt").exit_code == 0
+    assert _run("apply", spans_file, base_file).exit_code == 0
+
+
+def _with_source_path(base_file, path):
+    data = json.loads(base_file.read_text())
+    data["source"]["path"] = path
+    base_file.write_text(json.dumps(data))
+
+
+@pytest.mark.parametrize(
+    "path", ["/music/" + "x" * 300 + ".wav", "/music/a\x00b.wav", "/music/a\udc80b.wav"]
+)
+def test_apply_with_a_source_path_no_file_can_be_named_is_an_error(
+    spans_file, base_file, tmp_path, path
+) -> None:
+    _with_source_path(base_file, path)
+    before = _tree(tmp_path)
+
+    result = _run("apply", spans_file, base_file)
+
+    assert result.exit_code == 1
+    assert result.output.startswith("error: ")
+    assert "Traceback" not in result.output
+    assert _tree(tmp_path) == before
+
+
+def test_apply_with_an_output_name_too_long_is_an_error(spans_file, base_file, tmp_path) -> None:
+    before = _tree(tmp_path)
+
+    result = _run("apply", spans_file, base_file, "-o", tmp_path / ("y" * 300))
+
+    assert result.exit_code == 1
+    assert result.output.startswith("error: ")
+    assert _tree(tmp_path) == before
+
+
+@pytest.fixture
+def unprivileged():
+    if os.geteuid() == 0:
+        pytest.skip("root reads a file with no permissions")
+
+
+def test_an_unreadable_timeline_is_an_error_not_a_usage_error(
+    unprivileged, midi, spans_file, base_file, tmp_path
+) -> None:
+    base_file.chmod(0)
+    for args in (
+        ("apply", spans_file, base_file),
+        ("notes", midi, base_file, "-o", tmp_path / "n"),
+    ):
+        result = _run(*args)
+        assert result.exit_code == 1, result.output
+        assert result.output.startswith(f"error: {base_file}: ")
+    assert sorted(p.name for p in tmp_path.iterdir() if p.suffix == ".json") == ["song.chords.json"]
+
+
+def test_an_unreadable_timeline_is_reported_before_the_midi_is_opened(
+    unprivileged, base_file, tmp_path
+) -> None:
+    base_file.chmod(0)
+
+    result = _run("notes", tmp_path / "missing.mid", base_file, "-o", tmp_path / "n.txt")
+
+    assert result.exit_code == 1
+    assert result.output.startswith(f"error: {base_file}: ")
+
+
+def test_an_unreadable_spans_file_is_an_error(
+    unprivileged, spans_file, base_file, tmp_path
+) -> None:
+    spans_file.chmod(0)
+
+    result = _run("apply", spans_file, base_file)
+
+    assert result.exit_code == 1
+    assert result.output.startswith(f"error: {spans_file}: ")
+    assert not (tmp_path / "song.read-chords.json").exists()
+
+
+def test_an_unreadable_midi_is_an_error(unprivileged, midi, base_file, tmp_path) -> None:
+    midi.chmod(0)
+
+    result = _run("notes", midi, base_file, "-o", tmp_path / "n.txt")
+
+    assert result.exit_code == 1
+    assert result.output.startswith(f"error: {midi}: ")
+    assert not (tmp_path / "n.txt").exists()
+
+
+@pytest.mark.parametrize("command", ["notes", "apply"])
+def test_an_existing_unreadable_output_says_to_choose_another(
+    unprivileged, command, midi, spans_file, base_file, tmp_path
+) -> None:
+    out = tmp_path / "out"
+    out.write_text("mine")
+    out.chmod(0)
+    first = midi if command == "notes" else spans_file
+
+    result = _run(command, first, base_file, "-o", out)
+
+    assert result.exit_code == 1
+    assert "choose another -o path" in result.output
+    out.chmod(0o600)
+    assert out.read_text() == "mine"
+
+
+def test_notes_refuses_the_midi_of_another_recording(base_file, midi_file, tmp_path) -> None:
+    late = midi_file([("piano", 0, [(0, 480, 60, 80), (480 * 20, 480 * 21, 62, 80)])])
+    out = tmp_path / "n.txt"
+
+    result = _run("notes", late, base_file, "-o", out)
+
+    assert result.exit_code == 1
+    assert "starts after the recording's end" in result.output
+    assert not out.exists()
+
+
+def test_notes_summary_line(base_file, midi_file, tmp_path) -> None:
+    many = [(i * 20, i * 20 + 10, 40 + i % 40, 60 + i % 30) for i in range(200)]
+    path = midi_file([("strings", 0, many), ("piano", 1, many)])
+    out = tmp_path / "n.txt"
+
+    result = _run("notes", path, base_file, "-o", out)
+
+    data = out.read_bytes()
+    assert 3000 < len(data) < 10000
+    kb = f"{len(data) / 1000:.1f}"
+    assert kb != f"{len(data) / 1024:.1f}"
+    lines = data.count(b"\n")
+    assert result.output == (
+        f"Wrote {out}: 8 beats, {lines} lines, {kb} kB; instruments: piano, strings\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("timeline_name", "expected"),
+    [
+        ("song.edited.chords.json", "song.read-chords.json"),
+        ("SONG.CHORDS.JSON", "SONG.read-chords.json"),
+        ("song.json", "song.read-chords.json"),
+        ("SONG.JSON", "SONG.read-chords.json"),
+        ("song.chords.json", "song.read-chords.json"),
+    ],
+)
+def test_apply_names_the_output_from_the_timeline_when_the_source_path_has_no_stem(
+    spans_file, base_file, tmp_path, timeline_name, expected
+) -> None:
+    _with_source_path(base_file, "")
+    renamed = base_file.rename(tmp_path / timeline_name)
+
+    result = _run("apply", spans_file, renamed)
+
+    assert result.exit_code == 0, result.output
+    assert (tmp_path / expected).exists()

@@ -5,8 +5,10 @@ from __future__ import annotations
 import importlib
 import json
 import os
+import re
 import stat
 import tempfile
+from collections.abc import Callable
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
@@ -15,8 +17,9 @@ from urllib.parse import urlsplit
 import soundfile
 import typer
 
-from . import __version__, beats, harmony, model, timeline
+from . import __version__, beats, harmony, model, spans, timeline
 from . import evaluate as evaluation
+from . import notes as midi_notes
 from .features import NoBeatsError
 from .stagecache import StageCache
 
@@ -149,6 +152,37 @@ def _replace(output: Path, data: bytes) -> None:
         raise
 
 
+def _encode(result: dict) -> bytes:
+    # UTF-8 characters, not \u escapes, so a numeral's ø or ° and a non-ASCII path read as
+    # themselves in the file, whatever the locale. A path that was not UTF-8 to begin with holds a
+    # lone surrogate, which UTF-8 cannot encode; backslashreplace writes it as the JSON escape
+    # json.dumps would have. Encoded before anything is opened, so a failure leaves no empty file.
+    return (json.dumps(result, indent=2, ensure_ascii=False) + "\n").encode(
+        "utf-8", "backslashreplace"
+    )
+
+
+def _write(output: Path, data: bytes, force: bool, exists: Callable[[Path], typer.Exit]) -> None:
+    """Write `data` to `output`; `exists` words the error for something already there.
+
+    A command's early check of the output is a fast fail; the write must hold up if the output
+    appears or becomes a link while the command runs. Exclusive creation refuses anything already
+    there, and `notes` and `apply` rely on it alone. --force writes a temp file and swaps it in, so
+    the write never follows a symlink or hard link to the recording.
+    """
+    try:
+        if force:
+            _replace(output, data)
+        else:
+            with output.open("xb") as f:
+                f.write(data)
+    except FileExistsError as exc:
+        raise exists(output) from exc
+    except (OSError, ValueError) as exc:
+        # ValueError: a name from a timeline's source path that no file can have.
+        raise _fail(f"{output}: {exc}") from exc
+
+
 @app.command()
 def analyze(
     audio: Annotated[
@@ -204,27 +238,101 @@ def analyze(
     except model.EngineError as exc:
         raise _fail(str(exc)) from exc
 
-    # UTF-8 characters, not \u escapes, so a numeral's ø or ° and a non-ASCII path read as
-    # themselves in the file, whatever the locale. A path that was not UTF-8 to begin with holds a
-    # lone surrogate, which UTF-8 cannot encode; backslashreplace writes it as the JSON escape
-    # json.dumps would have. Encoded before anything is opened, so a failure leaves no empty file.
-    data = (json.dumps(result, indent=2, ensure_ascii=False) + "\n").encode(
-        "utf-8", "backslashreplace"
-    )
-    # The early checks are fast fails; the write must hold up if the output appears or becomes a
-    # link while analysis runs. Exclusive creation refuses anything already there. --force
-    # writes a temp file and swaps it in, so the write never follows a symlink or hard link
-    # to the recording.
+    _write(output, _encode(result), force, _exists)
+    typer.echo(f"Wrote {output}")
+
+
+def _choose_another(output: Path) -> typer.Exit:
+    return _fail(f"{output} exists; choose another -o path")
+
+
+# readable=False: Typer would report an unreadable file as a usage error (exit 2), before the
+# commands can name it and, for `notes`, before the timeline is checked.
+@app.command("notes")
+def notes_command(
+    midi: Annotated[
+        Path,
+        typer.Argument(metavar="MIDI", readable=False, help="The recording's transcription."),
+    ],
+    timeline_path: Annotated[
+        Path,
+        typer.Argument(
+            metavar="TIMELINE", readable=False, help="The analyzer's timeline of the recording."
+        ),
+    ],
+    output: Annotated[
+        Path, typer.Option("--output", "-o", readable=False, help="Text file to write.")
+    ],
+) -> None:
+    """Write MIDI's notes on TIMELINE's beats as text; it transcribes nothing."""
     try:
-        if force:
-            _replace(output, data)
-        else:
-            with output.open("xb") as f:
-                f.write(data)
-    except FileExistsError as exc:
-        raise _exists(output) from exc
+        base = timeline.load_base(timeline_path)
+        found = midi_notes.read(midi, base["source"]["duration"])
+    except (timeline.TimelineError, midi_notes.MidiError) as exc:
+        raise _fail(str(exc)) from exc
+    text = midi_notes.dump(found, base["beats"], base["source"]["duration"])
+    data = text.encode("utf-8")
+    labels = ", ".join(sorted({n.label for n in found}))
+    _write(output, data, False, _choose_another)
+    lines = text.count("\n")
+    typer.echo(
+        f"Wrote {output}: {len(base['beats'])} beats, {lines} lines, {len(data) / 1000:.1f} kB; "
+        f"instruments: {labels}"
+    )
+
+
+def _read_chords_name(base: dict, timeline_path: Path) -> str:
+    # The stem the viewer's save takes (Edit.saveName): the source path's basename without its
+    # extension, else the timeline's own file name without .chords.json.
+    name = re.split(r"[\\/]", base["source"]["path"])[-1]
+    dot = name.rfind(".")
+    stem = name[:dot] if dot > 0 else name
+    if not stem:
+        stem = re.sub(r"(\.edited)?\.chords\.json$", "", timeline_path.name, flags=re.I)
+        stem = re.sub(r"\.json$", "", stem, flags=re.I)
+    return f"{stem}.read-chords.json"
+
+
+@app.command()
+def apply(
+    spans_path: Annotated[
+        Path, typer.Argument(metavar="SPANS", readable=False, help="The chord spans file.")
+    ],
+    timeline_path: Annotated[
+        Path,
+        typer.Argument(
+            metavar="TIMELINE", readable=False, help="The analyzer's timeline whose beats they use."
+        ),
+    ],
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output",
+            "-o",
+            readable=False,
+            help="Timeline JSON path (default: STEM.read-chords.json).",
+        ),
+    ] = None,
+) -> None:
+    """Put SPANS on TIMELINE's beats as a chord-reader timeline; reads no audio, calls no model."""
+    try:
+        base = timeline.load_base(timeline_path)
+    except timeline.TimelineError as exc:
+        raise _fail(str(exc)) from exc
+    if output is None:
+        output = timeline_path.with_name(_read_chords_name(base, timeline_path))
+    try:
+        # Bytes decoded here, not read_text: a CRLF file must reach the grammar as it is.
+        text = spans_path.read_bytes().decode("utf-8")
     except OSError as exc:
-        raise _fail(f"{output}: {exc}") from exc
+        raise _fail(f"{spans_path}: {exc}") from exc
+    except UnicodeDecodeError as exc:
+        raise _fail(f"{spans_path}: not UTF-8") from exc
+    try:
+        result = spans.apply(base, spans.parse(text, len(base["beats"])))
+    except spans.SpansError as exc:
+        raise _fail(f"{spans_path}: {exc}") from exc
+    _write(output, _encode(result), False, _choose_another)
     typer.echo(f"Wrote {output}")
 
 

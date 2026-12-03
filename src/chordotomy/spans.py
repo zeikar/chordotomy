@@ -13,7 +13,7 @@ from collections import Counter
 from . import __version__, harmony, timeline
 from .chords import CANDIDATES, DECODED, ROOTS, inversion
 
-ENGINE = "chord-reader"
+ENGINE = timeline.CHORD_READER
 
 
 class SpansError(ValueError):
