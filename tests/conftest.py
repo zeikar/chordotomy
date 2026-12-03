@@ -19,7 +19,10 @@ from scipy.signal import fftconvolve
 
 import chordotomy.beats
 import chordotomy.model
+from chordotomy import harmony
+from chordotomy.chords import inversion
 from chordotomy.features import HOP, SR
+from chordotomy.timeline import chord_runs, progression
 
 
 def _no_beat_this(y: np.ndarray) -> np.ndarray:
@@ -364,5 +367,65 @@ def midi_file(tmp_path) -> Callable[..., Path]:
         path = tmp_path / filename
         midi.save(path)
         return path
+
+    return make
+
+
+_OTHER_READINGS = ("A:min", "D:min", "E:min")
+
+
+@pytest.fixture
+def base_timeline() -> Callable[..., dict]:
+    """A schema-12 timeline of (chord, beats[, bass]) spans, beats 0.5 s apart, as the analyzer
+    writes it: engine lv-chordia, three distinct candidates led by each segment's chord, and the
+    harmony of the chords in the key. key is (label, source), or None for a timeline with no key
+    (its segments' harmony then estimated, with no key regions: the viewer takes regions only with
+    a key)."""
+
+    def make(spans, key=("C:maj", "estimated")) -> dict:
+        segments = []
+        at = 0
+        for chord, n_beats, *rest in spans:
+            others = [c for c in _OTHER_READINGS if c != chord][:2]
+            bass = (*rest, None)[0]
+            segments.append(
+                {
+                    "start_beat": at,
+                    "end_beat": at + n_beats,
+                    "start_time": at * 0.5,
+                    "end_time": (at + n_beats) * 0.5,
+                    "chord": chord,
+                    "candidates": [chord, *others],
+                    "bass": bass,
+                    "inversion": inversion(chord, bass),
+                }
+            )
+            at += n_beats
+        segments[-1]["end_time"] = at * 0.5 + 0.5  # the source's duration, past the last beat
+        runs = chord_runs(segments)
+        _, regions, analyses = harmony.analyze(progression(runs), key and key[0])
+        for run, analysis in zip(runs, analyses, strict=True):
+            for s in run:
+                s.update(analysis, edited=False)
+        return {
+            "schema_version": 12,
+            "generator": {
+                "name": "chordotomy",
+                "version": "0.0.0",
+                "engine": {"name": "lv-chordia", "version": "1.0"},
+                "base_engine": None,
+            },
+            "source": {
+                "path": "song.wav",
+                "duration": at * 0.5 + 0.5,
+                "url": "https://example.com/s",
+            },
+            "global_key": (
+                None if key is None else {"label": key[0], "source": key[1], "candidates": [key[0]]}
+            ),
+            "key_regions": [] if key is None else regions,
+            "beats": [i * 0.5 for i in range(at)],
+            "segments": segments,
+        }
 
     return make
