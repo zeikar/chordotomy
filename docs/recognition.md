@@ -113,7 +113,7 @@ The agent writes a spans file, one line per chord span, `start_beat end_beat cho
 
 ### Limits
 
-The spans change only on a beat, so a chord that changes between two beats is rounded to one of them; the transcription's timing is finer than the grid it is placed on. The reading is a model's, and it fails in three ways that have been seen: it writes a chord through silence; it guesses a quality in passages where only a bass and a melody sound; and it makes bass errors where the instruments disagree on the bass. The brief the agent follows has a rule for each, which the benchmark did not measure. How often each happens, and what the reading scores against the charts, is in ["Chords read from a transcription"](evaluation.md#chords-read-from-a-transcription).
+The spans change only on a beat, so a chord that changes between two beats is rounded to one of them; the transcription's timing is finer than the grid it is placed on. The reading is a model's, and it fails in three ways that have been seen: it writes a chord through silence; it guesses a quality in passages where only a bass and a melody sound; and it makes bass errors where the instruments disagree on the bass. The brief the agent follows has a rule for each, which the benchmark did not measure. The benchmark's rows and conditions are in ["Chords read from a transcription"](evaluation.md#chords-read-from-a-transcription).
 
 Who reads follows the skill's fixed order: the `chord-reader` agent, else a fresh general-purpose agent, else the main session. The agent is instructed to open only its brief and the notes file; its Read tool could open others, so that is an instruction and not a boundary. The main session has the request's context in its reading.
 

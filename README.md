@@ -12,7 +12,7 @@ It analyzes; it doesn't transcribe. There is no staff notation, on purpose.
 
 Yes, chordotomy is also a spinal surgery. This one cuts chords.
 
-Everything runs locally. Your audio never leaves your machine.
+The analysis runs locally, and your audio never leaves your machine. The agent skills send a model text only: the chord timeline, and in the opt-in precision mode the transcribed notes, the melody included (see [Agent skills](#agent-skills)).
 
 ![The chordotomy viewer: a borrowed Fm (iv) in C major, with its role, bass and alternatives, the key, the editor, and a chord strip colored by role](https://raw.githubusercontent.com/zeikar/chordotomy/main/docs/images/viewer.png)
 
@@ -26,6 +26,7 @@ Everything runs locally. Your audio never leaves your machine.
 - **The bass note and inversion** of each chord where a bass is heard, so slash chords (C/E, D/F♯) come out as such. A weak bass outside the chord is shown at root position instead of as a doubtful slash chord.
 - **A viewer** that plays the recording with its chords, plays the chords themselves to check them by ear, and lets you correct and enter chords.
 - **An agent skill** for Claude Code, Codex, Cursor and other agents, `extract-chords`, that writes out the chords of a recording or a YouTube link and explains the highlighted moves.
+- **Precision mode, opt-in.** If you already have a transcription MIDI of the recording, an agent can read the chords from its notes, on the analyzer's beats, and `chordotomy apply` checks them and writes a timeline the viewer and `extract-chords` read like any other. It costs tokens and sends the transcribed notes to the model as text; see [Agent skills](#agent-skills).
 
 ## Quick start
 
@@ -45,11 +46,13 @@ chordotomy analyze song.mp3 --key A:min     # analyze the whole song in A minor,
 chordotomy analyze song.mp3 --engine dsp    # the DSP front end, even with the model installed
 chordotomy analyze song.mp3 --source-url https://www.youtube.com/watch?v=…   # record where the recording came from
 chordotomy fetch-weights                    # model extra: download and verify Beat This!'s weights once
+chordotomy notes song.mid song.chords.json -o notes.txt     # precision mode: a transcription's notes, per beat, as text
+chordotomy apply spans.txt song.chords.json                 # precision mode: an agent's chord spans, checked, into song.read-chords.json
 ```
 
-`--key` takes `<root>:maj` or `<root>:min`, flats accepted. `--source-url` only records the page in the JSON; nothing is downloaded. `--engine auto`, the default, takes the lv-chordia model when it is installed and the DSP front end otherwise; a missing or broken model install is an error that names the fix, never a silent fallback. `analyze` overwrites an existing output only with `--force`.
+`--key` takes `<root>:maj` or `<root>:min`, flats accepted. `--source-url` only records the page in the JSON; nothing is downloaded. `--engine auto`, the default, takes the lv-chordia model when it is installed and the DSP front end otherwise; a missing or broken model install is an error that names the fix, never a silent fallback. `analyze` overwrites an existing output only with `--force`. `notes` and `apply` run no model and call none: they are the two deterministic ends of precision mode (see [Agent skills](#agent-skills)), and they never overwrite a file, so neither has `--force`.
 
-The output, `song.chords.json` (schema 11), lists every beat, the estimated key, the key regions and the chord segments, each analyzed in its region's key. One segment of the screenshot's timeline:
+The output, `song.chords.json` (schema 12), lists every beat, the estimated key, the key regions and the chord segments, each analyzed in its region's key. `apply` writes the same schema. One segment of the screenshot's timeline:
 
 ```json
 {
@@ -91,33 +94,44 @@ The `model` extra adds lv-chordia, Beat This! and torch, and takes about twice t
 
 Tiny AAM is 20 mixed tracks annotated in major and minor; GuitarSet is 180 solo-guitar accompaniment takes, which Beat This! trained on, so each take is scored with the Beat This! checkpoint that did not. These are numbers for development, not a benchmark claim; [docs/evaluation.md](https://github.com/zeikar/chordotomy/blob/main/docs/evaluation.md) has every column, the versions and settings, and the caveats.
 
+A reference point for precision mode, not a row of the table: on the same 20 Tiny AAM tracks, a Claude Opus agent reading tsumugi's transcription of each (the notes as text, on the model engine's beats) scored 0.971 root, 0.971 majmin and 0.971 sevenths, against the model engine's 0.955, 0.950 and 0.914 and tsumugi's own chord markers, normalized to this vocabulary, 0.934, 0.926 and 0.820. Each transcription and reading was run once, on synthesized major and minor music, tsumugi's training data is undisclosed, and the plugin's default DSP beats were not measured for this; real band recordings, their sevenths and their basses were not scored. [The evaluation section](https://github.com/zeikar/chordotomy/blob/main/docs/evaluation.md#chords-read-from-a-transcription) has the conditions.
+
 ## Viewer
 
 The [viewer](https://zeikar.dev/chordotomy/) plays a recording with its chord timeline: the current chord with its Roman numeral, bass and ranked alternatives, the key at the playhead, and a chord strip colored by role. **Play chords** sounds the detected chords to check them by ear. You can correct chords, enter ones the analyzer missed, and save the edited JSON, which the skill then reads. Drop the recording and its `.chords.json` on the page, or open `viewer/index.html` from a checkout. The files stay in your browser, and the page makes no network requests. [docs/viewer.md](https://github.com/zeikar/chordotomy/blob/main/docs/viewer.md) has the controls and keyboard shortcuts.
 
-## Agent skill
+## Agent skills
 
-The repo carries one skill, `extract-chords`. It writes out the key and the chords of a recording or a YouTube link on a timeline, and on request explains the key changes, secondary dominants, borrowed chords and bass lines. It runs `chordotomy analyze` locally (it needs uv and python3; a link also needs ffmpeg, and yt-dlp runs through `uvx`) and reads the JSON. The audio stays on your machine; the agent reads only the chord timeline.
+The repo carries two skills. `extract-chords` writes out the key and the chords of a recording or a YouTube link on a timeline, and on request explains the key changes, secondary dominants, borrowed chords and bass lines. It runs `chordotomy analyze` locally (it needs uv and python3; a link also needs ffmpeg, and yt-dlp runs through `uvx`) and reads the JSON. The audio stays on your machine; only the chord timeline, as text, reaches the agent.
 
-In Claude Code, install it as a plugin, which runs the plugin's own copy of chordotomy, on the DSP engine unless you run `uv sync --extra model` in the plugin's directory:
+In Claude Code, install them as a plugin, which runs the plugin's own copy of chordotomy, on the DSP engine unless you run `uv sync --extra model` in the plugin's directory:
 
 ```text
 /plugin marketplace add zeikar/chordotomy
 /plugin install chordotomy@chordotomy
 ```
 
-For any agent [skills.sh](https://skills.sh/zeikar/chordotomy) supports, Claude Code included:
+For any agent [skills.sh](https://skills.sh/zeikar/chordotomy) supports, Claude Code included, only `extract-chords` is installed this way:
 
 ```bash
-npx skills add zeikar/chordotomy
+npx skills add zeikar/chordotomy --skill extract-chords
 ```
 
 Installed that way, the skill runs the chordotomy release it was written for through `uvx`, with the model engine, which installs about 600 MB into uv's cache on its first run (on an Intel Mac, which torch no longer builds for, it falls back to the DSP engine). Then ask something like "get the chords of song.mp3" or "explain the harmony of <YouTube link>".
+
+### Precision mode: `read-chords` (opt-in)
+
+`read-chords` is for when a recognizer's chords aren't enough and you have a transcription of the recording as a MIDI file. It needs a type 0 or type 1 MIDI made from the same audio file the timeline analyzed, untrimmed, so that the two share a recording and a time origin; nothing checks that, and a mismatch puts another recording's chords on this one's beats. chordotomy installs no transcriber and writes no MIDI, so the transcription is yours to make; [pianoize](https://github.com/zeikar/pianoize)'s `prepare` is one way. The skill runs `chordotomy notes`, which turns the transcribed notes into text on the timeline's beats, has an agent write the chord spans, and runs `chordotomy apply`, which refuses a malformed reading and writes `song.read-chords.json`, analyzed by the same harmony code as `analyze`.
+
+It costs tokens, tens of thousands a song, and the skill gives an estimate once the notes are made, before the reader starts. The audio stays on your machine, but the transcribed notes, the melody included, reach the model as text. The agent is told to open only its brief and the notes, and that is an instruction, not a guard. The reading is a model's and can be wrong, so check it by ear in the viewer. It was measured on the model engine's beats; the plugin's default is the DSP engine, whose beats were not measured for this, so run `uv sync --extra model` in the plugin's directory first, or give it a timeline the model engine made.
+
+The reading is not picked up on its own: name `song.read-chords.json` when you ask for the chords or an explanation, and that file is the one used. It runs from the Claude Code plugin, which carries its `chord-reader` agent, or from a checkout, until a release carries `notes` and `apply`. Ask for it by name: "read the chords of song.mp3 from song.mid, in precision mode". [The evaluation section](https://github.com/zeikar/chordotomy/blob/main/docs/evaluation.md#chords-read-from-a-transcription) has what it scored on Tiny AAM.
 
 ## What it won't do
 
 - **Staff notation.** It doesn't produce MusicXML and doesn't work out note-level rhythm.
 - **Melody transcription.** It doesn't produce melody → MIDI.
+- **A transcriber.** Precision mode reads a transcription MIDI you bring; chordotomy installs no transcriber and writes no MIDI.
 - **Song sections.** It doesn't label intro, verse, or chorus. Key changes are marked from the chords, without section names.
 
 It stops at the chords and what they're doing. [docs/decisions.md](https://github.com/zeikar/chordotomy/blob/main/docs/decisions.md) explains why.
@@ -159,6 +173,7 @@ The datasets are downloaded on demand into the gitignored `datasets/`: 168 MB fo
 
 - The model engine is the work of Junyan Jiang, Ke Chen, Wei Li and Gus Xia, ["Large-Vocabulary Chord Transcription via Chord Structure Decomposition"](https://archives.ismir.net/ismir2019/paper/000078.pdf), ISMIR 2019, with its [original code and weights](https://github.com/music-x-lab/ISMIR2019-Large-Vocabulary-Chord-Recognition) (MIT), as packaged for PyPI by [Open MIR Lab](https://github.com/openmirlab/lv-chordia) (`lv-chordia`, MIT).
 - The model engine's beats come from Beat This!, the work of Francesco Foscarin, Jan Schlüter and Gerhard Widmer, ["Beat this! Accurate beat tracking without DBN postprocessing"](https://arxiv.org/abs/2407.21658), ISMIR 2024, with its [code and weights](https://github.com/CPJKU/beat_this) (MIT).
+- [mido](https://github.com/mido/mido) (MIT) reads the transcription MIDI in precision mode. The instrument classes that label its notes are those of [tsumugi](https://github.com/anime-song/tsumugi)'s transcriber (MIT), whose output the mode was measured on.
 - [librosa](https://librosa.org/) for the audio front end and beat tracking (the DSP engine's beats, and the one-tempo dynamic programming that places the model engine's on Beat This!'s activation), and [mir_eval](https://github.com/mir-evaluation/mir_eval) for scoring.
 - The DSP front end's chroma whitening follows Matthias Mauch and Simon Dixon's 2010 chord recognition paper, implemented from the paper.
 - Evaluation data: [Tiny AAM](https://zenodo.org/records/6771120) and [GuitarSet](https://zenodo.org/records/3371780), both CC BY 4.0.
