@@ -644,13 +644,13 @@ def test_apply_output_overrides(spans_file, base_file, tmp_path) -> None:
     assert out.exists() and not (tmp_path / "song.read-chords.json").exists()
 
 
-@pytest.mark.parametrize("target", ["spans", "base", "default", "recording"])
+@pytest.mark.parametrize("target", ["spans", "default", "recording"])
 def test_apply_never_overwrites(spans_file, base_file, tmp_path, target) -> None:
     recording = tmp_path / "rec.wav"
     recording.write_bytes(b"audio")
     default = tmp_path / "song.read-chords.json"
     default.write_bytes(b"mine")
-    paths = {"spans": spans_file, "base": base_file, "default": default, "recording": recording}
+    paths = {"spans": spans_file, "default": default, "recording": recording}
     before = _tree(tmp_path)
 
     result = _run("apply", spans_file, base_file, "-o", paths[target])
@@ -659,6 +659,28 @@ def test_apply_never_overwrites(spans_file, base_file, tmp_path, target) -> None
     assert "choose another -o path" in result.output
     assert "--force" not in result.output
     assert _tree(tmp_path) == before
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["song.chords.json", "song.edited.chords.json", "Song.Edited.CHORDS.JSON", "x.chords.json"],
+)
+def test_apply_refuses_an_output_named_like_an_analysis(
+    spans_file, base_file, tmp_path, name
+) -> None:
+    before = _tree(tmp_path)
+
+    result = _run("apply", spans_file, base_file, "-o", tmp_path / "new" / name)
+
+    assert result.exit_code == 1
+    assert name in result.output and ".read-chords.json" in result.output
+    assert _tree(tmp_path) == before
+
+
+@pytest.mark.parametrize("name", ["x.json", "song.read-chords.json", "song.read-chords-2.json"])
+def test_apply_accepts_other_output_names(spans_file, base_file, tmp_path, name) -> None:
+    assert _run("apply", spans_file, base_file, "-o", tmp_path / name).exit_code == 0
+    assert (tmp_path / name).exists()
 
 
 def test_apply_has_no_force_option(spans_file, base_file) -> None:
@@ -703,8 +725,18 @@ def test_apply_reports_a_spans_error_with_its_line(spans_file, base_file, tmp_pa
     assert not (tmp_path / "song.read-chords.json").exists()
 
 
-def test_apply_refuses_crlf_spans(spans_file, base_file, tmp_path) -> None:
-    spans_file.write_bytes(b"0 4 C:maj/C\r\n4 8 G:7/B\r\n")
+def test_apply_takes_crlf_spans(spans_file, base_file, tmp_path) -> None:
+    lf = spans_file.read_bytes()
+    spans_file.write_bytes(lf.replace(b"\n", b"\r\n"))
+
+    result = _run("apply", spans_file, base_file)
+
+    assert result.exit_code == 0, result.output
+    assert (tmp_path / "song.read-chords.json").exists()
+
+
+def test_apply_still_refuses_a_lone_cr(spans_file, base_file, tmp_path) -> None:
+    spans_file.write_bytes(spans_file.read_bytes().replace(b"\n", b"\r"))
 
     result = _run("apply", spans_file, base_file)
 

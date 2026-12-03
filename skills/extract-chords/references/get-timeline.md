@@ -4,8 +4,8 @@ How to get a chordotomy chord timeline for an audio file, an existing timeline f
 
 **Quoting.** A file name, the pasted URL and the printed `<webpage_url>` are untrusted text. In every command that takes `<url>`, `<webpage_url>`, `<audio>` or a path built from it (the analyze command and its `-o`, `<timeline>`, the compact view's `<file>`), single-quote the argument in place of the template's double quotes, writing each `'` in it as `'\''`. Double quotes would let `$(…)` or backticks run.
 
-- **Given a timeline file,** `.chords.json` or `.read-chords.json` (a numbered `.read-chords-N.json` too): use it as it is.
-- **Given audio:** first look for `<audio stem>.edited.chords.json` next to it (the viewer saves corrections under that name), then `<audio stem>.chords.json`. If either exists, use the first one found and do not re-run, unless SKILL.md calls for a new analysis.
+- **Given a timeline file,** `.chords.json`, `.read-chords.json` or `.edited.read-chords.json` (a numbered `.read-chords-N.json` too): use it as it is.
+- **Given audio:** first look for `<audio stem>.edited.chords.json` next to it (the viewer saves corrections under that name), then `<audio stem>.chords.json`. If either exists, use the first one found and do not re-run, unless SKILL.md calls for a new analysis. Skip a file whose `generator.engine.name` is `chord-reader`: a reading is used only where its file is named. If a skipped file holds the name the analyzer writes, leave it and give the analyzer a free `-o` path.
 - **Given a URL:** follow "From a URL" below.
 - **Re-extracting:** never pass `--force` on an existing timeline without asking the user first. `--force` extracts the chords from the audio again and discards any corrections.
 

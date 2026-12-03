@@ -315,6 +315,13 @@ def apply(
     ] = None,
 ) -> None:
     """Put SPANS on TIMELINE's beats as a chord-reader timeline; reads no audio, calls no model."""
+    if output is not None and output.name.lower().endswith(".chords.json"):
+        # analyze and the viewer's save use that ending, and extract-chords and evaluate pick files
+        # up by it, so a reading there would be taken for an analysis or a reviewed reference.
+        raise _fail(
+            f"{output.name}: a reading's name must not end in .chords.json, which analyze and "
+            "the viewer use; end it in .read-chords.json"
+        )
     try:
         base = timeline.load_base(timeline_path)
     except timeline.TimelineError as exc:
@@ -322,8 +329,9 @@ def apply(
     if output is None:
         output = timeline_path.with_name(_read_chords_name(base, timeline_path))
     try:
-        # Bytes decoded here, not read_text: a CRLF file must reach the grammar as it is.
-        text = spans_path.read_bytes().decode("utf-8")
+        # Bytes decoded here, not read_text, which would turn a lone CR into a newline; CRLF is a
+        # line ending, as an editor on Windows writes it, and nothing else is repaired.
+        text = spans_path.read_bytes().decode("utf-8").replace("\r\n", "\n")
     except OSError as exc:
         raise _fail(f"{spans_path}: {exc}") from exc
     except UnicodeDecodeError as exc:

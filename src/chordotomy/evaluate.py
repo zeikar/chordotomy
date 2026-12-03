@@ -492,6 +492,18 @@ def local_reference(result: dict, audio: Path, path: Path) -> tuple[Reference, s
         return reference, note + "; scored against it, unreviewed"
     try:
         reference = json.loads(reviewed.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise DatasetError(f"{reviewed}: {exc}") from exc
+    try:
+        is_reading = reference["generator"]["engine"]["name"] == "chord-reader"
+    except (KeyError, TypeError):
+        is_reading = False  # a malformed file is refused below, as it always was
+    if is_reading:
+        # An agent's reading is not what the user checked by ear.
+        reference = _chord_reference(aligned.timeline, aligned.charted)
+        ignored = f"; {reviewed.name} is an agent reading, ignored"
+        return reference, note + ignored + "; scored against it, unreviewed"
+    try:
         source = reference["source"]
         same = Path(source["path"]).name == audio.name and (
             abs(source["duration"] - result["source"]["duration"]) < 0.01

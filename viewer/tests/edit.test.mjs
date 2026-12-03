@@ -673,6 +673,19 @@ test("without a source path the save name follows the opened file's", () => {
   }
 });
 
+test("a chord-reader timeline saves as .edited.read-chords.json, which no lookup from audio finds", () => {
+  const reader = (source) => ({ source, generator: { engine: { name: "chord-reader" } } });
+  assert.equal(Edit.saveName(reader({ path: "song.mp3" }), "song.read-chords.json"), "song.edited.read-chords.json");
+  assert.equal(Edit.saveName(reader({}), "song.read-chords.json"), "song.edited.read-chords.json");
+  assert.equal(Edit.saveName(reader({}), "song.edited.read-chords.json"), "song.edited.read-chords.json");
+  assert.equal(Edit.saveName(reader({}), "song.read-chords-2.json"), "song.edited.read-chords.json");
+  assert.equal(Edit.saveName(reader({}), "Song.Edited.Read-Chords-3.json"), "Song.edited.read-chords.json");
+  const analyzer = { source: { path: "song.mp3" }, generator: { engine: { name: "dsp" } } };
+  assert.equal(Edit.saveName(analyzer, "song.chords.json"), "song.edited.chords.json");
+  // The analyzer's names are read as before: a -2 is part of the stem.
+  assert.equal(Edit.saveName({ ...analyzer, source: {} }, "song.chords-2.json"), "song.chords-2.edited.chords.json");
+});
+
 test("a saved file passes the checks the viewer opens files with", () => {
   assert.equal(Core.timelineProblem(v4), null);
   // Every chord set to N: no key, no numerals.

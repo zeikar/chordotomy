@@ -327,6 +327,20 @@ def test_local_scores_the_reviewed_timeline_once_there_is_one(charted) -> None:
     assert _overall(result.stdout.split("\nclip:")[0])["root"] < 0.85
 
 
+def test_an_agent_reading_named_edited_is_not_the_reviewed_reference(charted) -> None:
+    _run("local", str(charted))
+    reading = json.loads((charted / "clip.chart.chords.json").read_text(encoding="utf-8"))
+    reading["generator"]["engine"] = {"name": "chord-reader", "version": "0.3.1"}
+    (charted / "clip.edited.chords.json").write_text(json.dumps(reading), encoding="utf-8")
+
+    result = _run("local", str(charted))
+
+    assert result.exit_code == 0, result.output
+    assert "unreviewed" in result.stdout
+    assert "clip.edited.chords.json is an agent reading, ignored" in result.stdout
+    assert "scored against the reviewed" not in result.stdout
+
+
 def test_a_reviewed_timeline_of_another_recording_is_refused(charted) -> None:
     _run("local", str(charted))
     reviewed = json.loads((charted / "clip.chart.chords.json").read_text(encoding="utf-8"))

@@ -30,7 +30,8 @@ def test_type_0_reads_the_same_as_type_1(midi_file):
     one = midi_file(tracks, meta=meta, midi_type=1, filename="one.mid")
     zero = midi_file(tracks, meta=meta, midi_type=0, filename="zero.mid")
     assert len(notes.read(zero, DURATION)) == 3
-    assert read_times(zero) == read_times(one)
+    # Type 0 has one track, so its two pitched channels are labelled by channel.
+    assert [t[:4] for t in read_times(zero)] == [t[:4] for t in read_times(one)]
 
 
 def test_a_note_on_with_velocity_zero_ends_a_note(midi_file):
@@ -48,11 +49,12 @@ def test_drums_are_left_out_and_a_drumless_name_is_not(midi_file):
         [
             ("piano", 0, [(0, 480, 60, 90)]),
             ("piano", 9, [(0, 480, 36, 90)]),  # channel 10 whatever its track's name
-            ("drums", 0, [(0, 480, 38, 90)]),
+            ("drums", 0, [(0, 480, 38, 90)]),  # pitched notes in a track so named are kept
             ("Drumless piano", 1, [(0, 480, 64, 90)]),
         ]
     )
     assert sorted((n.pitch, n.label) for n in notes.read(path, DURATION)) == [
+        (38, "track 2"),
         (60, "piano"),
         (64, "track 3"),
     ]
@@ -144,8 +146,16 @@ def test_a_file_mido_cannot_read_is_refused(tmp_path):
         notes.read(path, DURATION)
 
 
+@pytest.mark.parametrize("midi_type", [0, 1])
+def test_a_track_named_drums_is_filtered_by_channel_alone(midi_file, midi_type):
+    path = midi_file(
+        [("drums", 0, [(0, 480, 60, 90)]), ("drums", 9, [(0, 480, 36, 90)])], midi_type=midi_type
+    )
+    assert [(n.pitch, n.label) for n in notes.read(path, DURATION)] == [(60, "track 0")]
+
+
 def test_a_file_with_only_drums_is_refused(midi_file):
-    path = midi_file([("drums", 0, [(0, 480, 38, 90)]), ("piano", 9, [(0, 480, 36, 90)])])
+    path = midi_file([("drums", 9, [(0, 480, 38, 90)]), ("piano", 9, [(0, 480, 36, 90)])])
     with pytest.raises(notes.MidiError, match=r"song\.mid.*no pitched note"):
         notes.read(path, DURATION)
 
@@ -245,3 +255,136 @@ def test_a_header_type_other_than_0_1_or_2_is_refused(tmp_path):
     path.write_bytes(b"MThd" + (6).to_bytes(4, "big") + bytes([0, 3, 0, 1, 1, 224]) + track)
     with pytest.raises(notes.MidiError, match=r"three\.mid.*type 1 with a tempo map"):
         notes.read(path, DURATION)
+
+
+def test_a_type_0_track_with_two_pitched_channels_labels_each_channel(midi_file):
+    path = midi_file(
+        [("piano", 0, [(0, 480, 60, 90)]), ("piano", 2, [(0, 480, 64, 90)])], midi_type=0
+    )
+    assert sorted((n.pitch, n.label) for n in notes.read(path, DURATION)) == [
+        (60, "track 0 channel 1"),
+        (64, "track 0 channel 3"),
+    ]
+
+
+def test_a_type_1_track_with_two_pitched_channels_labels_each_channel(tmp_path):
+    midi = mido.MidiFile(type=1, ticks_per_beat=480)
+    track = midi.add_track()
+    track.append(mido.MetaMessage("track_name", name="piano", time=0))
+    for kind, delay in (("note_on", 0), ("note_off", 480)):
+        for channel, pitch in ((0, 60), (2, 64)):
+            track.append(mido.Message(kind, channel=channel, note=pitch, velocity=90, time=delay))
+            delay = 0
+    path = tmp_path / "multi.mid"
+    midi.save(path)
+    assert sorted((n.pitch, n.label) for n in notes.read(path, DURATION)) == [
+        (60, "track 0 channel 1"),
+        (64, "track 0 channel 3"),
+    ]
+
+
+def test_a_track_with_one_pitched_channel_keeps_its_label(midi_file):
+    path = midi_file([("piano", 3, [(0, 480, 60, 90)]), ("piano", 9, [(0, 480, 36, 90)])])
+    assert [n.label for n in notes.read(path, DURATION)] == ["piano"]
+
+
+def pedal(channel, value):
+    return mido.Message("control_change", channel=channel, control=64, value=value)
+
+
+def ends(path):
+    return sorted((n.pitch, n.start, n.end) for n in notes.read(path, DURATION))
+
+
+NOTE = [(0, 480, 60, 90)]  # 0 to 0.5 s at 120 BPM
+LONG = (0, 1920, 72, 90)  # a note to 2 s, which fixes the file's last event
+
+
+def test_a_release_under_the_pedal_ends_at_the_pedal_up(midi_file):
+    path = midi_file(
+        [("piano", 0, NOTE + [LONG])], meta=[(0, 0, pedal(0, 127)), (0, 1440, pedal(0, 0))]
+    )
+    assert ends(path)[0] == (60, 0.0, 1.5)
+
+
+def test_a_pedal_never_lifted_holds_to_the_last_event(midi_file):
+    path = midi_file([("piano", 0, NOTE + [LONG])], meta=[(0, 0, pedal(0, 64))])
+    assert ends(path)[0] == (60, 0.0, 2.0)
+
+
+def test_a_pedal_down_after_the_release_changes_nothing(midi_file):
+    path = midi_file(
+        [("piano", 0, NOTE + [LONG])], meta=[(0, 960, pedal(0, 127)), (0, 1440, pedal(0, 0))]
+    )
+    assert ends(path)[0] == (60, 0.0, 0.5)
+
+
+def test_a_pedal_value_under_64_is_up(midi_file):
+    path = midi_file([("piano", 0, NOTE)], meta=[(0, 0, pedal(0, 63))])
+    assert ends(path) == [(60, 0.0, 0.5)]
+
+
+def test_a_strike_under_the_pedal_cuts_the_earlier_note_off(midi_file):
+    path = midi_file(
+        [("piano", 0, [(0, 480, 60, 90), (960, 1440, 60, 80), LONG])],
+        meta=[(0, 0, pedal(0, 127)), (0, 1700, pedal(0, 0))],
+    )
+    assert [e for e in ends(path) if e[0] == 60] == [(60, 0.0, 1.0), (60, 1.0, 1700 / 960)]
+
+
+def test_a_pedal_in_another_track_does_not_hold_this_tracks_notes(midi_file):
+    path = midi_file(
+        [("piano", 0, NOTE + [LONG]), (None, 0, [])],
+        meta=[(1, 0, pedal(0, 127)), (1, 1440, pedal(0, 0))],
+    )
+    assert ends(path)[0] == (60, 0.0, 0.5)
+
+
+def test_a_note_off_and_a_pedal_down_on_one_tick_go_by_event_order(tmp_path):
+    # The fixture sorts a note-off before a meta event of one tick, so the order is built by hand.
+    def build(pedal_first):
+        midi = mido.MidiFile(type=1, ticks_per_beat=480)
+        track = midi.add_track()
+        track.append(mido.Message("note_on", note=60, velocity=90, time=0))
+        pair = [mido.Message("note_off", note=60), pedal(0, 127)]
+        first, second = reversed(pair) if pedal_first else pair
+        track.extend([first.copy(time=480), second.copy(time=0)])  # both at tick 480
+        track.append(pedal(0, 0).copy(time=960))
+        return midi
+
+    for pedal_first, end in ((False, 0.5), (True, 1.5)):
+        midi = build(pedal_first)
+        path = tmp_path / f"{pedal_first}.mid"
+        midi.save(path)
+        assert ends(path) == [(60, 0.0, end)]
+
+
+def test_a_pedal_holds_only_its_own_channel(midi_file):
+    path = midi_file(
+        [("piano", 0, NOTE + [LONG]), ("strings", 1, [(0, 480, 62, 90)])],
+        meta=[(0, 0, pedal(1, 127)), (0, 1440, pedal(1, 0))],
+        midi_type=0,  # one track, so the channels alone keep the pedals apart
+    )
+    assert [e for e in ends(path) if e[0] in (60, 62)] == [(60, 0.0, 0.5), (62, 0.0, 1.5)]
+
+
+def test_the_drum_channels_pedal_is_ignored(midi_file):
+    path = midi_file([("piano", 0, NOTE + [LONG])], meta=[(0, 0, pedal(9, 127))])
+    assert ends(path)[0] == (60, 0.0, 0.5)
+
+
+def test_a_pedal_down_before_the_note_holds_it(midi_file):
+    path = midi_file(
+        [("piano", 0, [(480, 960, 60, 90), LONG])],
+        meta=[(0, 0, pedal(0, 127)), (0, 1440, pedal(0, 0))],
+    )
+    assert [e for e in ends(path) if e[0] == 60] == [(60, 0.5, 1.5)]
+
+
+def test_a_tempo_change_between_release_and_pedal_up_is_followed(midi_file):
+    path = midi_file(
+        [("piano", 0, NOTE + [LONG])],
+        meta=[(0, 0, pedal(0, 127)), (0, 960, TEMPO_CHANGE), (0, 1440, pedal(0, 0))],
+    )
+    # 0.5 s to tick 480 at 120 BPM, then 240 BPM: tick 1440 is 1.0 + 480 * 0.25 / 480 = 1.25 s.
+    assert ends(path)[0] == (60, 0.0, 1.25)

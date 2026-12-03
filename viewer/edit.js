@@ -220,7 +220,9 @@ const Edit = ((Harmony) => {
   }
 
   // <audio stem>.edited.chords.json, the name the skill looks for next to the recording, so saving
-  // never replaces what the analyzer wrote. The stem comes from the timeline's source path: the
+  // never replaces what the analyzer wrote. A chord-reader timeline saves as
+  // <audio stem>.edited.read-chords.json instead: that name is no lookup's, so an agent's reading
+  // is used only where its file is named. The stem comes from the timeline's source path: the
   // opened file's name can't tell a stem ending in .edited or .chords from the viewer's own
   // suffixes. Without a usable source path, song.chords.json → song.edited.chords.json, and an
   // opened .edited.chords.json keeps its name; a name from -o without .chords.json loses its .json.
@@ -228,10 +230,10 @@ const Edit = ((Harmony) => {
     const base = typeof timeline.source?.path === "string" ? timeline.source.path.split(/[\\/]/).pop() : "";
     const dot = base.lastIndexOf(".");
     const audioStem = dot > 0 ? base.slice(0, dot) : base;
-    const stem =
-      audioStem ||
-      fileName.replace(/(\.edited)?\.chords\.json$/i, "").replace(/\.json$/i, "");
-    return stem + ".edited.chords.json";
+    const reader = timeline.generator?.engine?.name === "chord-reader";
+    const suffix = reader ? /(\.edited)?\.read-chords(-\d+)?\.json$/i : /(\.edited)?\.chords\.json$/i;
+    const stem = audioStem || fileName.replace(suffix, "").replace(/\.json$/i, "");
+    return stem + (reader ? ".edited.read-chords.json" : ".edited.chords.json");
   }
 
   return {

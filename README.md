@@ -125,13 +125,12 @@ Installed that way, the skill runs the chordotomy release it was written for thr
 
 It costs tokens, tens of thousands a song, and the skill gives an estimate once the notes are made, before the reader starts. The audio stays on your machine, but the transcribed notes, the melody included, reach the model as text. The agent is told to open only its brief and the notes, and that is an instruction, not a guard. The reading is a model's and can be wrong, so check it by ear in the viewer. It was measured on the model engine's beats; the plugin's default is the DSP engine, whose beats were not measured for this, so run `uv sync --extra model` in the plugin's directory first, or give it a timeline the model engine made.
 
-The reading is not picked up on its own: name `song.read-chords.json` when you ask for the chords or an explanation, and that file is the one used. It runs from the Claude Code plugin, which carries its `chord-reader` agent, or from a checkout, until a release carries `notes` and `apply`. Ask for it by name: "read the chords of song.mp3 from song.mid, in precision mode". [The evaluation section](https://github.com/zeikar/chordotomy/blob/main/docs/evaluation.md#chords-read-from-a-transcription) has what it scored on Tiny AAM.
+The reading is not picked up on its own: name `song.read-chords.json` (or `song.edited.read-chords.json`, which the viewer saves a corrected one as) when you ask for the chords or an explanation, and that file is the one used. It runs from the Claude Code plugin, which carries its `chord-reader` agent, or from a checkout, until a release carries `notes` and `apply`. Ask for it by name: "read the chords of song.mp3 from song.mid, in precision mode". [The evaluation section](https://github.com/zeikar/chordotomy/blob/main/docs/evaluation.md#chords-read-from-a-transcription) has what it scored on Tiny AAM.
 
 ## What it won't do
 
 - **Staff notation.** It doesn't produce MusicXML and doesn't work out note-level rhythm.
-- **Melody transcription.** It doesn't produce melody → MIDI.
-- **A transcriber.** Precision mode reads a transcription MIDI you bring; chordotomy installs no transcriber and writes no MIDI.
+- **Transcription.** It doesn't produce melody → MIDI, installs no transcriber and writes no MIDI; precision mode reads a transcription MIDI you bring.
 - **Song sections.** It doesn't label intro, verse, or chorus. Key changes are marked from the chords, without section names.
 
 It stops at the chords and what they're doing. [docs/decisions.md](https://github.com/zeikar/chordotomy/blob/main/docs/decisions.md) explains why.

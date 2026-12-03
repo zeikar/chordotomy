@@ -2,7 +2,8 @@
 
 Only note, tempo and track-name events are read; a marker, lyric, text or key-signature event
 never reaches the dump, because the dump is what an agent reads and free text in a file could
-steer it. A track name picks a label only when it is exactly one of `INSTRUMENTS`.
+steer it. A track name picks a label only when it is exactly one of `INSTRUMENTS`, and `drums`
+never does: only channel 10 is percussion here, and a track so named may hold pitched notes.
 """
 
 import bisect
@@ -92,18 +93,13 @@ def read(path: Path, duration: float) -> list[Note]:
 
     notes = []
     for index, track in enumerate(midi.tracks):
-        if track.name == "drums":
-            continue
-        label = track.name if track.name in INSTRUMENTS else f"track {index}"
-        held: dict[tuple[int, int], list[tuple[int, int]]] = {}
-        for tick, msg in _with_ticks(track):
-            if msg.type not in ("note_on", "note_off") or msg.channel == DRUM_CHANNEL:
-                continue
-            if msg.type == "note_on" and msg.velocity > 0:
-                held.setdefault((msg.channel, msg.note), []).append((tick, msg.velocity))
-            elif held.get((msg.channel, msg.note)):
-                on, velocity = held[(msg.channel, msg.note)].pop(0)
-                notes.append(Note(seconds(on), seconds(tick), msg.note, velocity, label))
+        found = _track_notes(track)
+        channels = {channel for channel, *_ in found}
+        name = track.name  # mido scans the track for it each time
+        single = name if name in INSTRUMENTS and name != "drums" else f"track {index}"
+        for channel, pitch, on, end, velocity in found:
+            label = f"track {index} channel {channel + 1}" if len(channels) > 1 else single
+            notes.append(Note(seconds(on), seconds(end), pitch, velocity, label))
     if not notes:
         raise MidiError(f"{path}: no pitched note with an end, outside the drums")
     if max(n.start for n in notes) > duration:
@@ -111,6 +107,43 @@ def read(path: Path, duration: float) -> list[Note]:
             f"{path}: a note starts after the recording's end; is this its transcription?"
         )
     return sorted(notes, key=lambda n: (n.start, n.end, n.pitch, n.velocity))
+
+
+def _track_notes(track: mido.MidiTrack) -> list[tuple[int, int, int, int, int]]:
+    """A track's pitched notes as (channel, pitch, on, end, velocity) in ticks.
+
+    Note-ons and note-offs pair first in, first out per channel and pitch. The sustain pedal (CC
+    64, 64 or more is down) is read in event order and only from this track's own events: a
+    note-off under a down pedal leaves the note sounding to that channel's next pedal-up, or the
+    track's last event; a new note-on of the same pitch ends it at its onset.
+    """
+    found = []
+    held: dict[tuple[int, int], list[tuple[int, int]]] = {}
+    sustained: dict[tuple[int, int], list[tuple[int, int]]] = {}
+    down: set[int] = set()
+    tick = 0
+    for tick, msg in _with_ticks(track):
+        if msg.type == "control_change" and msg.control == 64 and msg.channel != DRUM_CHANNEL:
+            if msg.value >= 64:
+                down.add(msg.channel)
+                continue
+            down.discard(msg.channel)
+            for key in [k for k in sustained if k[0] == msg.channel]:
+                found += [(*key, on, tick, velocity) for on, velocity in sustained.pop(key)]
+        elif msg.type in ("note_on", "note_off") and msg.channel != DRUM_CHANNEL:
+            key = (msg.channel, msg.note)
+            if msg.type == "note_on" and msg.velocity > 0:
+                found += [(*key, on, tick, velocity) for on, velocity in sustained.pop(key, [])]
+                held.setdefault(key, []).append((tick, msg.velocity))
+            elif held.get(key):
+                on, velocity = held[key].pop(0)
+                if msg.channel in down:
+                    sustained.setdefault(key, []).append((on, velocity))
+                else:
+                    found.append((*key, on, tick, velocity))
+    for key, pending in sustained.items():
+        found += [(*key, on, tick, velocity) for on, velocity in pending]
+    return found
 
 
 def _seconds(midi: mido.MidiFile) -> Callable[[int], float]:

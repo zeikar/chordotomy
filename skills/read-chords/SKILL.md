@@ -22,7 +22,7 @@ All the commands and their error handling are in **`references/commands.md`**.
 2. **The inputs.** The MIDI is the one the user names. With none, say what is needed (`references/commands.md`, The MIDI), offer `extract-chords`, and stop, before any `analyze`. Then find the base timeline. Tell the user in one line to check that the MIDI was transcribed from the very audio file the base analyzed, untrimmed. Given only a MIDI, ask which timeline or recording, and wait. Never reuse an earlier reading: a MIDI given is a reading asked for.
 3. **The scratch directory.** Make it, copy the base into it, and settle the destination now.
 4. **The notes.** Run `notes` into `reader/notes.txt`. A failure is shown to the user and ends the run.
-5. **The cost.** Tell the user in one line the dump's size, that it costs about 1,200 tokens per kB (17.2 kB is about 20,000 tokens), and that a refused reading is read once more at the same cost. Then go on.
+5. **The cost.** Tell the user in one line the dump's size, that a rough benchmark average is 1,200 tokens per kB (with a short song the agent's own start counts for more: a 17.2 kB dump took about 60,000 in all), and that a refused reading is read once more at the same cost. Then go on.
 
 ## The reader
 
