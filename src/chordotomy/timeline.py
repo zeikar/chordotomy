@@ -1,4 +1,4 @@
-"""Assemble the chord-timeline JSON, the project's public seam (schema v11)."""
+"""Assemble the chord-timeline JSON, the project's public seam (schema v12)."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from .features import SR, beat_features, load_audio
 if TYPE_CHECKING:
     from .stagecache import StageCache
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 
 def chord_runs(segments: list[dict]) -> list[list[dict]]:
@@ -99,7 +99,12 @@ def analyze(
     beat_times = [round(float(t), 3) for t in f.times]
     return {
         "schema_version": SCHEMA_VERSION,
-        "generator": {"name": "chordotomy", "version": __version__, "engine": recognizer},
+        "generator": {
+            "name": "chordotomy",
+            "version": __version__,
+            "engine": recognizer,
+            "base_engine": None,
+        },
         "source": {"path": str(path), "duration": duration, "url": source_url},
         "global_key": key_info,
         "key_regions": keys,

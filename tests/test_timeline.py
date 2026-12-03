@@ -56,11 +56,12 @@ def test_analyze_builds_the_schema(synth, chord_at, tmp_path) -> None:
         "beats",
         "segments",
     ]
-    assert result["schema_version"] == 11
+    assert result["schema_version"] == 12
     assert result["generator"] == {
         "name": "chordotomy",
         "version": __version__,
         "engine": {"name": "dsp", "version": __version__},
+        "base_engine": None,
     }
     assert result["source"]["path"] == str(path)
     assert list(result["source"]) == ["path", "duration", "url"]

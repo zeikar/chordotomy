@@ -34,7 +34,7 @@ The file lists every beat, so it is long. A 4-minute song runs past 2,000 lines.
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); print("schema", d.get("schema_version"), "| generator", json.dumps(d.get("generator"), ensure_ascii=False), "| source", json.dumps(d.get("source"), ensure_ascii=False), "| global_key", json.dumps(d.get("global_key", d.get("key")), ensure_ascii=False), "| key_regions", json.dumps([[d["beats"][r["start_beat"]], r["label"]] for r in d.get("key_regions", d.get("keys")) or []], ensure_ascii=False)); [print(json.dumps([s.get(k) for k in ("start_time","end_time","chord","bass","inversion","numeral","role","function","target","edited","candidates")], ensure_ascii=False)) for s in d["segments"]]' "<file>.chords.json"
 ```
 
-Check `schema_version`. This skill is written for version 11. In any other, tell the user that the timeline comes from a different chordotomy version, and use only the fields it has: an older file lacks some of those below (the compact view prints them as `null`), and a newer one may have fields this skill doesn't know. The field definitions are in chordotomy's `docs/timeline-json.md`.
+Check `schema_version`. This skill is written for version 12. In any other, tell the user that the timeline comes from a different chordotomy version, and use only the fields it has: an older file lacks some of those below (the compact view prints them as `null`), and a newer one may have fields this skill doesn't know. The field definitions are in chordotomy's `docs/timeline-json.md`.
 
 The fields:
 

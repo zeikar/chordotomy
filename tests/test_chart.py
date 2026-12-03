@@ -96,7 +96,7 @@ def _timeline(*spans: tuple[str, int] | tuple[str, int, str | None]) -> dict:
         beat += beats
     key = {"label": "C:maj", "source": "estimated", "candidates": ["C:maj"]}
     return {
-        "schema_version": 11,
+        "schema_version": 12,
         "global_key": key,
         "key_regions": [{"start_beat": 0, "end_beat": beat, "label": "C:maj"}],
         "beats": [i * 0.5 for i in range(beat)],

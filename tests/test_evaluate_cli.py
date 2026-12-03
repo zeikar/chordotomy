@@ -305,7 +305,7 @@ def test_local_scores_a_charted_recording_and_writes_the_aligned_chart(charted) 
     assert all(math.isnan(overall[c]) for c in ("majmin_inv", "bass_ref", "inv_prec", "inv_rec"))
     assert "clip: 0 of" in result.stdout and "unreviewed" in result.stdout
     aligned = json.loads((charted / "clip.chart.chords.json").read_text(encoding="utf-8"))
-    assert aligned["schema_version"] == 11
+    assert aligned["schema_version"] == 12
     assert [s["chord"] for s in aligned["segments"] if s["chord"] != "N"] == [
         "C:maj", "A:min", "F:maj", "G:7"
     ]  # fmt: skip
