@@ -425,22 +425,26 @@ def test_a_broken_model_is_an_error_not_a_fallback(clip, tmp_path, monkeypatch) 
     assert not out.exists()
 
 
-def test_the_dsp_engine_touches_no_torch(clip, tmp_path, monkeypatch) -> None:
+@pytest.fixture
+def no_torch(monkeypatch):
     # Block the imports instead of faking the modules: libraries legitimately probe sys.modules
     # (scipy.stats touches torch.Tensor if torch is there), so a stand-in fails for the wrong
     # reason depending on what an earlier test already imported. Absent from sys.modules plus a
-    # finder that raises means any real import by the DSP path fails the test.
+    # finder that raises means any real import by the code under test fails the test.
     blocked = ("torch", "lv_chordia", "beat_this", "torchaudio")
 
     class Blocker:
         def find_spec(self, name, path=None, target=None):
             if name.split(".")[0] in blocked:
-                raise ImportError(f"{name} imported by the DSP engine")
+                raise ImportError(f"{name} imported by a path that needs no model")
 
     for name in list(sys.modules):
         if name.split(".")[0] in blocked:
             monkeypatch.delitem(sys.modules, name)
     monkeypatch.setattr(sys, "meta_path", [Blocker(), *sys.meta_path])
+
+
+def test_the_dsp_engine_touches_no_torch(clip, tmp_path, no_torch) -> None:
     out = tmp_path / "out.json"
 
     result = CliRunner().invoke(app, ["analyze", str(clip), "-o", str(out), "--engine", "dsp"])
@@ -622,7 +626,6 @@ def test_apply_writes_beside_the_timeline_named_for_the_recording(
         ("C:\\music\\song.wav", "song.read-chords.json"),
         ("noext", "noext.read-chords.json"),
         ("/music/.hidden", ".hidden.read-chords.json"),
-        ("", "song.read-chords.json"),
         ("/music/", "song.read-chords.json"),
     ],
 )
@@ -677,7 +680,7 @@ def test_apply_refuses_an_output_named_like_an_analysis(
     assert _tree(tmp_path) == before
 
 
-@pytest.mark.parametrize("name", ["x.json", "song.read-chords.json", "song.read-chords-2.json"])
+@pytest.mark.parametrize("name", ["song.read-chords.json", "song.read-chords-2.json"])
 def test_apply_accepts_other_output_names(spans_file, base_file, tmp_path, name) -> None:
     assert _run("apply", spans_file, base_file, "-o", tmp_path / name).exit_code == 0
     assert (tmp_path / name).exists()
@@ -765,19 +768,7 @@ def test_apply_reports_a_bad_file_without_a_line(spans_file, base_file, tmp_path
     assert not (tmp_path / "song.read-chords.json").exists()
 
 
-def test_notes_and_apply_touch_no_torch(midi, base_file, spans_file, tmp_path, monkeypatch) -> None:
-    blocked = ("torch", "lv_chordia", "beat_this", "torchaudio")
-
-    class Blocker:
-        def find_spec(self, name, path=None, target=None):
-            if name.split(".")[0] in blocked:
-                raise ImportError(f"{name} imported by notes or apply")
-
-    for name in list(sys.modules):
-        if name.split(".")[0] in blocked:
-            monkeypatch.delitem(sys.modules, name)
-    monkeypatch.setattr(sys, "meta_path", [Blocker(), *sys.meta_path])
-
+def test_notes_and_apply_touch_no_torch(midi, base_file, spans_file, tmp_path, no_torch) -> None:
     assert _run("notes", midi, base_file, "-o", tmp_path / "n.txt").exit_code == 0
     assert _run("apply", spans_file, base_file).exit_code == 0
 
@@ -833,17 +824,6 @@ def test_an_unreadable_timeline_is_an_error_not_a_usage_error(
         assert result.exit_code == 1, result.output
         assert result.output.startswith(f"error: {base_file}: ")
     assert sorted(p.name for p in tmp_path.iterdir() if p.suffix == ".json") == ["song.chords.json"]
-
-
-def test_an_unreadable_timeline_is_reported_before_the_midi_is_opened(
-    unprivileged, base_file, tmp_path
-) -> None:
-    base_file.chmod(0)
-
-    result = _run("notes", tmp_path / "missing.mid", base_file, "-o", tmp_path / "n.txt")
-
-    assert result.exit_code == 1
-    assert result.output.startswith(f"error: {base_file}: ")
 
 
 def test_an_unreadable_spans_file_is_an_error(

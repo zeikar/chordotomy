@@ -10,10 +10,8 @@ from __future__ import annotations
 
 from collections import Counter
 
-from . import __version__, harmony, timeline
-from .chords import CANDIDATES, DECODED, ROOTS, inversion
-
-ENGINE = timeline.CHORD_READER
+from . import __version__, timeline
+from .chords import CANDIDATES, DECODED, ROOTS
 
 
 class SpansError(ValueError):
@@ -102,41 +100,21 @@ def apply(base: dict, spans: list[tuple[int, int, str, str | None]]) -> dict:
     The key is estimated from the spans unless the base's was given, which stays. Chords are
     written as read: twins are not respelled, since the reader chose the spelling.
     """
-    runs = timeline.chord_runs(
-        [{"chord": chord, "start_beat": s, "end_beat": e} for s, e, chord, _ in spans]
+    segments = [
+        {
+            "start_beat": start,
+            "end_beat": end,
+            "chord": chord,
+            "candidates": _candidates(chord, start, end, base["segments"]),
+            "bass": bass,
+        }
+        for start, end, chord, bass in spans
+    ]
+    return timeline.assemble(
+        segments,
+        base["beats"],
+        base["source"],
+        {"name": timeline.CHORD_READER, "version": __version__},
+        timeline.given_key(base),
+        base_engine=base["generator"]["engine"],
     )
-    key = base["global_key"]
-    given = key["label"] if key is not None and key["source"] == "given" else None
-    key_info, regions, run_analyses = harmony.analyze(timeline.progression(runs), given)
-    analyses = [a for run, a in zip(runs, run_analyses, strict=True) for _ in run]
-
-    beats = base["beats"]
-    duration = base["source"]["duration"]
-    return {
-        "schema_version": timeline.SCHEMA_VERSION,
-        "generator": {
-            "name": "chordotomy",
-            "version": __version__,
-            "engine": {"name": ENGINE, "version": __version__},
-            "base_engine": base["generator"]["engine"],
-        },
-        "source": base["source"],
-        "global_key": key_info,
-        "key_regions": regions,
-        "beats": beats,
-        "segments": [
-            {
-                "start_beat": start,
-                "end_beat": end,
-                "start_time": beats[start],
-                "end_time": duration if end == len(beats) else beats[end],
-                "chord": chord,
-                "candidates": _candidates(chord, start, end, base["segments"]),
-                "bass": bass,
-                "inversion": inversion(chord, bass),
-                **a,
-                "edited": False,
-            }
-            for (start, end, chord, bass), a in zip(spans, analyses, strict=True)
-        ],
-    }

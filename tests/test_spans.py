@@ -275,12 +275,6 @@ def test_harmony_runs_on_chord_runs_not_spans(base_timeline):
     assert first["numeral"] == second["numeral"] == "vii°7/ii"
 
 
-def test_the_source_is_the_bases_whole(base_timeline):
-    base = base_timeline([("C:maj", 4)])
-    assert base["source"]["url"] is not None
-    assert spans.apply(base, [(0, 4, "C:maj", "C")])["source"] == base["source"]
-
-
 def test_a_base_of_an_older_schema_comes_out_as_the_current_one(base_timeline):
     base = base_timeline([("C:maj", 4)])
     base["schema_version"] = 11

@@ -475,8 +475,7 @@ def local_reference(result: dict, audio: Path, path: Path) -> tuple[Reference, s
     except (OSError, UnicodeDecodeError, chart.ChartError) as exc:
         raise DatasetError(f"{path}: {exc}") from exc
     written = path.with_name(f"{stem}.chart.chords.json")
-    data = json.dumps(aligned.timeline, indent=2, ensure_ascii=False) + "\n"
-    written.write_bytes(data.encode("utf-8", "backslashreplace"))
+    written.write_bytes(timeline.encode(aligned.timeline))
     total = len(aligned.timeline["segments"])
     note = f"{stem}: {aligned.differ} of {total} segments differ in {written.name}"
     if aligned.passed:
@@ -487,22 +486,17 @@ def local_reference(result: dict, audio: Path, path: Path) -> tuple[Reference, s
             f" give it a 'capo {aligned.fits}' line"
         )
     reviewed = path.with_name(f"{stem}.edited.chords.json")
-    if not reviewed.is_file():
-        reference = _chord_reference(aligned.timeline, aligned.charted)
-        return reference, note + "; scored against it, unreviewed"
+    exists = reviewed.is_file()
     try:
-        reference = json.loads(reviewed.read_text(encoding="utf-8"))
+        reference = json.loads(reviewed.read_text(encoding="utf-8")) if exists else None
     except (OSError, ValueError) as exc:
         raise DatasetError(f"{reviewed}: {exc}") from exc
-    try:
-        is_reading = reference["generator"]["engine"]["name"] == "chord-reader"
-    except (KeyError, TypeError):
-        is_reading = False  # a malformed file is refused below, as it always was
-    if is_reading:
+    reading = timeline.is_reading(reference)
+    if reading or not exists:
         # An agent's reading is not what the user checked by ear.
-        reference = _chord_reference(aligned.timeline, aligned.charted)
-        ignored = f"; {reviewed.name} is an agent reading, ignored"
-        return reference, note + ignored + "; scored against it, unreviewed"
+        ignored = f"; {reviewed.name} is an agent reading, ignored" if reading else ""
+        unreviewed = _chord_reference(aligned.timeline, aligned.charted)
+        return unreviewed, note + ignored + "; scored against it, unreviewed"
     try:
         source = reference["source"]
         same = Path(source["path"]).name == audio.name and (

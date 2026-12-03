@@ -16,6 +16,14 @@ const Edit = ((Harmony) => {
     Harmony.ROOTS.flatMap((root) => Harmony.QUALITY_NAMES.map((quality) => `${root}:${quality}`)),
   );
 
+  // The key and the key regions under their schema-11 names.
+  function keyFields({ schema_version: version, key, keys, global_key, key_regions, beats }) {
+    if (version === 11) return { global_key, key_regions };
+    if (version === 10) return { global_key: key, key_regions: keys };
+    const regions = key == null ? [] : [{ start_beat: 0, end_beat: beats.length, label: key.label }];
+    return { global_key: key, key_regions: regions };
+  }
+
   // A schema-4 to 11 timeline as a 12, fields in timeline.py's order. A 12 adds
   // `generator.base_engine`, null for a file that no agent read. An 11 calls the whole
   // song's key `global_key` and the key regions `key_regions`, which a 10 called `key` and `keys`.
@@ -27,18 +35,7 @@ const Edit = ((Harmony) => {
   function upgrade(data) {
     const version = data.schema_version;
     if (version === 12) return data;
-    const { generator, key, beats } = data;
-    const [globalKey, keyRegions] =
-      version === 11
-        ? [data.global_key, data.key_regions]
-        : [
-            key,
-            version === 10
-              ? data.keys
-              : key == null
-                ? []
-                : [{ start_beat: 0, end_beat: beats.length, label: key.label }],
-          ];
+    const { generator } = data;
     return {
       schema_version: 12,
       generator: {
@@ -47,9 +44,8 @@ const Edit = ((Harmony) => {
         base_engine: null,
       },
       source: version < 9 ? { ...data.source, url: null } : data.source,
-      global_key: globalKey,
-      key_regions: keyRegions,
-      beats,
+      ...keyFields(data),
+      beats: data.beats,
       segments:
         version === 4
           ? data.segments.map((segment) => ({ ...segment, edited: false }))

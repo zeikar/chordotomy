@@ -1,4 +1,4 @@
-"""Assemble the chord-timeline JSON, the project's public seam (schema v12)."""
+"""Assemble, encode and load the chord-timeline JSON, the project's public seam (schema v12)."""
 
 from __future__ import annotations
 
@@ -40,13 +40,8 @@ class TimelineError(ValueError):
     """A base timeline `apply` or `notes` cannot take; the message names the file."""
 
 
-def _refuse_constant(name: str) -> None:
-    # NaN and Infinity parse, but json.dumps would write them back as invalid JSON.
-    raise ValueError(name)
-
-
 def _finite(text: str) -> float:
-    # 1e999 parses to inf, which json.dumps would also write back as invalid JSON.
+    # NaN, Infinity and 1e999 (inf) parse, but json.dumps would write them back as invalid JSON.
     value = float(text)
     if not math.isfinite(value):
         raise ValueError(text)
@@ -74,6 +69,15 @@ def _label(value: object) -> bool:
     return value == "N" or (root in ROOTS and quality in QUALITIES)
 
 
+def is_reading(data: object) -> bool:
+    """Whether a timeline is an agent's reading, `apply`'s; False for any shape that has no engine,
+    as a schema 4 or 5 file has none."""
+    try:
+        return data["generator"]["engine"]["name"] == CHORD_READER
+    except (KeyError, TypeError):
+        return False
+
+
 def load_base(path: Path) -> dict:
     """The analyzer's timeline at `path`, checked for everything `apply` reads from it.
 
@@ -87,7 +91,7 @@ def load_base(path: Path) -> dict:
     try:
         data = json.loads(
             path.read_bytes().decode("utf-8"),
-            parse_constant=_refuse_constant,
+            parse_constant=_finite,
             parse_float=_finite,
         )
     except OSError as exc:
@@ -110,7 +114,7 @@ def load_base(path: Path) -> dict:
         isinstance(engine, dict) and _text(engine.get("name")) and _text(engine.get("version"))
     ):
         raise refuse("the generator has a missing or invalid engine")
-    if engine["name"] == CHORD_READER:
+    if is_reading(data):
         raise refuse("a chord-reader timeline; give the analyzer's timeline it was made from")
     source = data.get("source")
     if not isinstance(source, dict):
@@ -182,6 +186,78 @@ def progression(runs: list[list[dict]]) -> list[tuple[str, int]]:
     return [(run[0]["chord"], run[-1]["end_beat"] - run[0]["start_beat"]) for run in runs]
 
 
+def given_key(timeline: dict) -> str | None:
+    """The key the user fixed, `--key`'s or the viewer's; None when the key is estimated or null."""
+    key = timeline["global_key"]
+    return key["label"] if key is not None and key["source"] == "given" else None
+
+
+def run_harmony(segments: list[dict], key: str | None) -> tuple[dict | None, list, list[dict]]:
+    """`harmony.analyze` over the segments' chord runs: the key, the regions, and an analysis for
+    each segment."""
+    runs = chord_runs(segments)
+    key_info, regions, run_analyses = harmony.analyze(progression(runs), key)
+    analyses = [a for run, a in zip(runs, run_analyses, strict=True) for _ in run]
+    return key_info, regions, analyses
+
+
+def assemble(
+    segments: list[dict],
+    beat_times: list[float],
+    source: dict,
+    engine: dict,
+    key: str | None,
+    base_engine: dict | None = None,
+) -> dict:
+    """The timeline of `segments`, each a dict with start_beat, end_beat, chord, candidates and
+    bass, in the document's field order. key is the given key, or None to estimate it."""
+    key_info, regions, analyses = run_harmony(segments, key)
+    duration = source["duration"]
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "generator": {
+            "name": "chordotomy",
+            "version": __version__,
+            "engine": engine,
+            "base_engine": base_engine,
+        },
+        "source": source,
+        "global_key": key_info,
+        "key_regions": regions,
+        "beats": beat_times,
+        "segments": [
+            {
+                "start_beat": s["start_beat"],
+                "end_beat": s["end_beat"],
+                "start_time": beat_times[s["start_beat"]],
+                "end_time": (
+                    duration if s["end_beat"] == len(beat_times) else beat_times[s["end_beat"]]
+                ),
+                "chord": s["chord"],
+                "candidates": s["candidates"],
+                "bass": s["bass"],
+                "inversion": inversion(s["chord"], s["bass"]),
+                **a,
+                # The viewer sets this when the user changes a chord; `candidates` then stays
+                # what the analyzer heard.
+                "edited": False,
+            }
+            for s, a in zip(segments, analyses, strict=True)
+        ],
+    }
+
+
+def encode(timeline: dict) -> bytes:
+    """The timeline file's bytes."""
+    # UTF-8 characters, not \u escapes, so a numeral's ø or ° and a non-ASCII path read as
+    # themselves in the file, whatever the locale. A path that was not UTF-8 to begin with holds a
+    # lone surrogate, which UTF-8 cannot encode; backslashreplace writes it as the JSON escape
+    # json.dumps would have.
+    return (json.dumps(timeline, indent=2, ensure_ascii=False) + "\n").encode(
+        "utf-8", "backslashreplace"
+    )
+
+
 def analyze(
     path: Path,
     key: str | None = None,
@@ -231,42 +307,8 @@ def analyze(
         recognizer = {"name": "dsp", "version": __version__}
     segments = resolve_twins(segment(states, scores, basses, inferred))
 
-    runs = chord_runs(segments)
-    key_info, keys, run_analyses = harmony.analyze(progression(runs), key)
-    analyses = [a for run, a in zip(runs, run_analyses, strict=True) for _ in run]
-
     duration = round(len(y) / SR, 3)
     # Rounded once, so segment times equal list entries exactly.
     beat_times = [round(float(t), 3) for t in f.times]
-    return {
-        "schema_version": SCHEMA_VERSION,
-        "generator": {
-            "name": "chordotomy",
-            "version": __version__,
-            "engine": recognizer,
-            "base_engine": None,
-        },
-        "source": {"path": str(path), "duration": duration, "url": source_url},
-        "global_key": key_info,
-        "key_regions": keys,
-        "beats": beat_times,
-        "segments": [
-            {
-                "start_beat": s["start_beat"],
-                "end_beat": s["end_beat"],
-                "start_time": beat_times[s["start_beat"]],
-                "end_time": (
-                    duration if s["end_beat"] == len(beat_times) else beat_times[s["end_beat"]]
-                ),
-                "chord": s["chord"],
-                "candidates": s["candidates"],
-                "bass": s["bass"],
-                "inversion": inversion(s["chord"], s["bass"]),
-                **a,
-                # The viewer sets this when the user changes a chord; `candidates` then stays
-                # what the analyzer heard.
-                "edited": False,
-            }
-            for s, a in zip(segments, analyses, strict=True)
-        ],
-    }
+    source = {"path": str(path), "duration": duration, "url": source_url}
+    return assemble(segments, beat_times, source, recognizer, key)

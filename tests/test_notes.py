@@ -320,8 +320,36 @@ def test_a_pedal_down_after_the_release_changes_nothing(midi_file):
 
 
 def test_a_pedal_value_under_64_is_up(midi_file):
-    path = midi_file([("piano", 0, NOTE)], meta=[(0, 0, pedal(0, 63))])
-    assert ends(path) == [(60, 0.0, 0.5)]
+    path = midi_file([("piano", 0, NOTE + [LONG])], meta=[(0, 0, pedal(0, 63))])
+    assert ends(path)[0] == (60, 0.0, 0.5)
+
+
+def test_a_note_after_the_pedal_up_is_not_held(midi_file):
+    path = midi_file(
+        [("piano", 0, [(0, 480, 60, 90), (960, 1200, 62, 90), LONG])],
+        meta=[(0, 0, pedal(0, 127)), (0, 720, pedal(0, 0))],
+    )
+    assert ends(path)[:2] == [(60, 0.0, 0.75), (62, 1.0, 1.25)]
+
+
+def test_a_pedal_up_on_one_channel_leaves_the_others_held(midi_file):
+    path = midi_file(
+        [("piano", 0, NOTE + [LONG]), ("strings", 1, [(0, 480, 62, 90)])],
+        meta=[
+            (0, 0, pedal(0, 127)),
+            (0, 0, pedal(1, 127)),
+            (0, 960, pedal(0, 0)),
+            (0, 1440, pedal(1, 0)),
+        ],
+        midi_type=0,
+    )
+    assert [e for e in ends(path) if e[0] in (60, 62)] == [(60, 0.0, 1.0), (62, 0.0, 1.5)]
+
+
+def test_another_controller_is_not_the_pedal(midi_file):
+    sostenuto = mido.Message("control_change", channel=0, control=66, value=127)
+    path = midi_file([("piano", 0, NOTE + [LONG])], meta=[(0, 0, sostenuto)])
+    assert ends(path)[0] == (60, 0.0, 0.5)
 
 
 def test_a_strike_under_the_pedal_cuts_the_earlier_note_off(midi_file):
@@ -371,14 +399,6 @@ def test_a_pedal_holds_only_its_own_channel(midi_file):
 def test_the_drum_channels_pedal_is_ignored(midi_file):
     path = midi_file([("piano", 0, NOTE + [LONG])], meta=[(0, 0, pedal(9, 127))])
     assert ends(path)[0] == (60, 0.0, 0.5)
-
-
-def test_a_pedal_down_before_the_note_holds_it(midi_file):
-    path = midi_file(
-        [("piano", 0, [(480, 960, 60, 90), LONG])],
-        meta=[(0, 0, pedal(0, 127)), (0, 1440, pedal(0, 0))],
-    )
-    assert [e for e in ends(path) if e[0] == 60] == [(60, 0.5, 1.5)]
 
 
 def test_a_tempo_change_between_release_and_pedal_up_is_followed(midi_file):

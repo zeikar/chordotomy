@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 import importlib
-import json
 import os
 import re
 import stat
 import tempfile
-from collections.abc import Callable
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
@@ -128,8 +126,8 @@ def _fail(message: str) -> typer.Exit:
     return typer.Exit(1)
 
 
-def _exists(output: Path) -> typer.Exit:
-    return _fail(f"{output} exists; pass --force to overwrite")
+def _exists(output: Path, hint: str) -> typer.Exit:
+    return _fail(f"{output} exists; {hint}")
 
 
 def _replace(output: Path, data: bytes) -> None:
@@ -152,18 +150,14 @@ def _replace(output: Path, data: bytes) -> None:
         raise
 
 
-def _encode(result: dict) -> bytes:
-    # UTF-8 characters, not \u escapes, so a numeral's ø or ° and a non-ASCII path read as
-    # themselves in the file, whatever the locale. A path that was not UTF-8 to begin with holds a
-    # lone surrogate, which UTF-8 cannot encode; backslashreplace writes it as the JSON escape
-    # json.dumps would have. Encoded before anything is opened, so a failure leaves no empty file.
-    return (json.dumps(result, indent=2, ensure_ascii=False) + "\n").encode(
-        "utf-8", "backslashreplace"
-    )
+FORCE_HINT = "pass --force to overwrite"
 
 
-def _write(output: Path, data: bytes, force: bool, exists: Callable[[Path], typer.Exit]) -> None:
-    """Write `data` to `output`; `exists` words the error for something already there.
+def _write(
+    output: Path, data: bytes, hint: str = "choose another -o path", force: bool = False
+) -> None:
+    """Write `data` to `output`; `hint` ends the error for something already there. Callers encode
+    before calling, so a failure leaves no empty file.
 
     A command's early check of the output is a fast fail; the write must hold up if the output
     appears or becomes a link while the command runs. Exclusive creation refuses anything already
@@ -177,7 +171,7 @@ def _write(output: Path, data: bytes, force: bool, exists: Callable[[Path], type
             with output.open("xb") as f:
                 f.write(data)
     except FileExistsError as exc:
-        raise exists(output) from exc
+        raise _exists(output, hint) from exc
     except (OSError, ValueError) as exc:
         # ValueError: a name from a timeline's source path that no file can have.
         raise _fail(f"{output}: {exc}") from exc
@@ -228,7 +222,7 @@ def analyze(
     if output.exists() and output.samefile(audio):
         raise _fail(f"{output} is the input file; choose a different --output")
     if output.exists() and not force:
-        raise _exists(output)
+        raise _exists(output, FORCE_HINT)
 
     try:
         _announce(engine)
@@ -238,12 +232,8 @@ def analyze(
     except model.EngineError as exc:
         raise _fail(str(exc)) from exc
 
-    _write(output, _encode(result), force, _exists)
+    _write(output, timeline.encode(result), FORCE_HINT, force)
     typer.echo(f"Wrote {output}")
-
-
-def _choose_another(output: Path) -> typer.Exit:
-    return _fail(f"{output} exists; choose another -o path")
 
 
 # readable=False: Typer would report an unreadable file as a usage error (exit 2), before the
@@ -273,7 +263,7 @@ def notes_command(
     text = midi_notes.dump(found, base["beats"], base["source"]["duration"])
     data = text.encode("utf-8")
     labels = ", ".join(sorted({n.label for n in found}))
-    _write(output, data, False, _choose_another)
+    _write(output, data)
     lines = text.count("\n")
     typer.echo(
         f"Wrote {output}: {len(base['beats'])} beats, {lines} lines, {len(data) / 1000:.1f} kB; "
@@ -340,7 +330,7 @@ def apply(
         result = spans.apply(base, spans.parse(text, len(base["beats"])))
     except spans.SpansError as exc:
         raise _fail(f"{spans_path}: {exc}") from exc
-    _write(output, _encode(result), False, _choose_another)
+    _write(output, timeline.encode(result))
     typer.echo(f"Wrote {output}")
 
 

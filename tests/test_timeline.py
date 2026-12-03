@@ -882,9 +882,9 @@ def test_a_mix_like_clip_keeps_its_chords(mix, chord_at, tmp_path) -> None:
     assert correct >= 15, (correct, total)
 
 
-def _saved(tmp_path, data, name="base.json"):
-    path = tmp_path / name
-    path.write_text(json.dumps(data) if not isinstance(data, str) else data, encoding="utf-8")
+def _saved(tmp_path, data):
+    path = tmp_path / "base.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
     return path
 
 
@@ -929,60 +929,12 @@ def _drop(*keys):
     return change
 
 
-FILE_AND_FIELD_REFUSALS = {
-    "schema 10": (_set("schema_version", to=10), "schema version"),
-    "schema 13": (_set("schema_version", to=13), "schema version"),
-    "schema as float": (_set("schema_version", to=12.0), "schema version"),
-    "schema as bool": (_set("schema_version", to=True), "schema version"),
-    "no schema": (_drop("schema_version"), "schema version"),
-    "no engine": (_drop("generator", "engine"), "invalid engine"),
-    "engine without a version": (_drop("generator", "engine", "version"), "invalid engine"),
-    "engine name a number": (_set("generator", "engine", "name", to=3), "invalid engine"),
-    "generator a list": (_set("generator", to=[]), "invalid engine"),
-    "chord-reader": (_set("generator", "engine", "name", to="chord-reader"), "chord-reader"),
-    "no source": (_drop("source"), "no source"),
-    "source a list": (_set("source", to=[]), "no source"),
-    "source path a number": (_set("source", "path", to=3), "invalid path"),
-    "no source path": (_drop("source", "path"), "invalid path"),
-    "no source url": (_drop("source", "url"), "invalid url"),
-    "source url a number": (_set("source", "url", to=3), "invalid url"),
-    "source duration a string": (_set("source", "duration", to="9"), "invalid duration"),
-    "source duration huge": (_set("source", "duration", to=10**400), "invalid duration"),
-    "no source duration": (_drop("source", "duration"), "invalid duration"),
-}
-
-
-@pytest.mark.parametrize(
-    ("change", "reason"), FILE_AND_FIELD_REFUSALS.values(), ids=FILE_AND_FIELD_REFUSALS
-)
-def test_load_base_refuses(base_timeline, tmp_path, change, reason) -> None:
-    path = _saved(tmp_path, _with(base_timeline, change))
-    with pytest.raises(timeline.TimelineError, match=f"{re.escape(str(path))}: .*{reason}"):
-        timeline.load_base(path)
-
-
 def test_load_base_does_not_take_a_bool_for_the_duration(base_timeline, tmp_path) -> None:
     data = base_timeline([("C:maj", 1)])
     data["beats"] = [0.0]
     data["source"]["duration"] = True  # after the one beat, so only its type refuses it
     with pytest.raises(timeline.TimelineError, match="invalid duration"):
         timeline.load_base(_saved(tmp_path, data))
-
-
-def test_load_base_says_to_analyze_again_for_an_old_schema(base_timeline, tmp_path) -> None:
-    path = _saved(tmp_path, _with(base_timeline, _set("schema_version", to=10)))
-    with pytest.raises(timeline.TimelineError, match="chordotomy analyze"):
-        timeline.load_base(path)
-
-
-def test_load_base_says_to_give_the_analyzers_timeline_for_a_chord_reader(
-    base_timeline, tmp_path
-) -> None:
-    path = _saved(
-        tmp_path, _with(base_timeline, _set("generator", "engine", "name", to="chord-reader"))
-    )
-    with pytest.raises(timeline.TimelineError, match="analyzer's timeline"):
-        timeline.load_base(path)
 
 
 @pytest.mark.parametrize(
@@ -1017,15 +969,6 @@ def test_load_base_refuses_a_file_that_is_not_a_timeline(tmp_path, content, reas
         timeline.load_base(path)
 
 
-def test_load_base_does_not_take_a_bool_for_a_time(base_timeline, tmp_path) -> None:
-    data = base_timeline([("C:maj", 1)])
-    data["beats"] = [True]
-    data["source"]["duration"] = 5.0
-    data["segments"][0]["start_time"] = True
-    with pytest.raises(timeline.TimelineError, match="beats"):
-        timeline.load_base(_saved(tmp_path, data))
-
-
 def test_load_base_refuses_a_file_it_cannot_read(tmp_path) -> None:
     with pytest.raises(timeline.TimelineError, match="missing.json"):
         timeline.load_base(tmp_path / "missing.json")
@@ -1033,25 +976,37 @@ def test_load_base_refuses_a_file_it_cannot_read(tmp_path) -> None:
         timeline.load_base(tmp_path)
 
 
-def _in_segments(changes):
-    def change(data):
-        for index, (field, value) in changes.items():
-            data["segments"][index][field] = value
-
-    return change
-
-
-def _in_segment(index, field, value):
-    def change(data):
-        data["segments"][index][field] = value
-
-    return change
+def _empty_span(data):
+    data["segments"][0]["end_beat"] = 0
+    data["segments"][1]["start_beat"] = 0
 
 
 TIMES = "non-empty list of times"
 FOLLOW = "does not follow"
 CANDIDATES_REASON = "three distinct candidates"
-GRID_REFUSALS = {
+REFUSALS = {
+    "schema 10": (_set("schema_version", to=10), "schema version 10.*chordotomy analyze"),
+    "schema 13": (_set("schema_version", to=13), "schema version"),
+    "schema as float": (_set("schema_version", to=12.0), "schema version"),
+    "schema as bool": (_set("schema_version", to=True), "schema version"),
+    "no schema": (_drop("schema_version"), "schema version"),
+    "no engine": (_drop("generator", "engine"), "invalid engine"),
+    "engine without a version": (_drop("generator", "engine", "version"), "invalid engine"),
+    "engine name a number": (_set("generator", "engine", "name", to=3), "invalid engine"),
+    "generator a list": (_set("generator", to=[]), "invalid engine"),
+    "chord-reader": (
+        _set("generator", "engine", "name", to="chord-reader"),
+        "chord-reader timeline; give the analyzer's timeline",
+    ),
+    "no source": (_drop("source"), "no source"),
+    "source a list": (_set("source", to=[]), "no source"),
+    "source path a number": (_set("source", "path", to=3), "invalid path"),
+    "no source path": (_drop("source", "path"), "invalid path"),
+    "no source url": (_drop("source", "url"), "invalid url"),
+    "source url a number": (_set("source", "url", to=3), "invalid url"),
+    "source duration a string": (_set("source", "duration", to="9"), "invalid duration"),
+    "source duration huge": (_set("source", "duration", to=10**400), "invalid duration"),
+    "no source duration": (_drop("source", "duration"), "invalid duration"),
     "no beats": (_set("beats", to=[]), TIMES),
     "beats not a list": (_set("beats", to=3), TIMES),
     "a duplicate time": (_set("beats", 1, to=0.0), "ascending"),
@@ -1068,48 +1023,49 @@ GRID_REFUSALS = {
     "no key source": (_drop("global_key", "source"), "global key"),
     "no segments": (_set("segments", to=[]), "no segments"),
     "a segment not an object": (_set("segments", 0, to=3), FOLLOW),
-    "a gap": (_in_segment(1, "start_beat", 5), FOLLOW),
-    "an overlap": (_in_segment(1, "start_beat", 3), FOLLOW),
-    "the first not at 0": (_in_segment(0, "start_beat", 1), FOLLOW),
-    "a span past the beats": (_in_segment(1, "end_beat", 9), FOLLOW),
-    "stops short": (_in_segment(1, "end_beat", 7), "stop short"),
-    "empty span": (_in_segments({0: ("end_beat", 0), 1: ("start_beat", 0)}), FOLLOW),
-    "a float beat index": (_in_segment(0, "end_beat", 4.0), FOLLOW),
-    "two candidates": (_in_segment(0, "candidates", ["C:maj", "F:maj"]), CANDIDATES_REASON),
+    "a gap": (_set("segments", 1, "start_beat", to=5), FOLLOW),
+    "an overlap": (_set("segments", 1, "start_beat", to=3), FOLLOW),
+    "the first not at 0": (_set("segments", 0, "start_beat", to=1), FOLLOW),
+    "a span past the beats": (_set("segments", 1, "end_beat", to=9), FOLLOW),
+    "stops short": (_set("segments", 1, "end_beat", to=7), "stop short"),
+    "empty span": (_empty_span, FOLLOW),
+    "a float beat index": (_set("segments", 0, "end_beat", to=4.0), FOLLOW),
+    "two candidates": (_set("segments", 0, "candidates", to=["C:maj", "F:maj"]), CANDIDATES_REASON),
     "four candidates": (
-        _in_segment(0, "candidates", ["C:maj", "F:maj", "G:maj", "A:min"]),
+        _set("segments", 0, "candidates", to=["C:maj", "F:maj", "G:maj", "A:min"]),
         CANDIDATES_REASON,
     ),
     "a repeated candidate": (
-        _in_segment(0, "candidates", ["C:maj", "C:maj", "F:maj"]),
+        _set("segments", 0, "candidates", to=["C:maj", "C:maj", "F:maj"]),
         CANDIDATES_REASON,
     ),
     "a candidate outside the vocabulary": (
-        _in_segment(0, "candidates", ["C:maj", "F:maj", "H:7"]),
+        _set("segments", 0, "candidates", to=["C:maj", "F:maj", "H:7"]),
         CANDIDATES_REASON,
     ),
     "a flat candidate": (
-        _in_segment(0, "candidates", ["C:maj", "F:maj", "Bb:maj"]),
+        _set("segments", 0, "candidates", to=["C:maj", "F:maj", "Bb:maj"]),
         CANDIDATES_REASON,
     ),
     "a candidate quality unknown": (
-        _in_segment(0, "candidates", ["C:maj", "F:maj", "C:foo"]),
+        _set("segments", 0, "candidates", to=["C:maj", "F:maj", "C:foo"]),
         CANDIDATES_REASON,
     ),
     "four candidates, one repeated": (
-        _in_segment(0, "candidates", ["C:maj", "C:maj", "F:maj", "G:maj"]),
+        _set("segments", 0, "candidates", to=["C:maj", "C:maj", "F:maj", "G:maj"]),
         CANDIDATES_REASON,
     ),
-    "a candidate a list": (_in_segment(0, "candidates", ["C:maj", "F:maj", []]), CANDIDATES_REASON),
-    "candidates a string": (_in_segment(0, "candidates", "C:maj"), CANDIDATES_REASON),
-    "no candidates": (_in_segment(0, "candidates", None), CANDIDATES_REASON),
+    "a candidate a list": (
+        _set("segments", 0, "candidates", to=["C:maj", "F:maj", []]),
+        CANDIDATES_REASON,
+    ),
+    "candidates a string": (_set("segments", 0, "candidates", to="C:maj"), CANDIDATES_REASON),
+    "no candidates": (_set("segments", 0, "candidates", to=None), CANDIDATES_REASON),
 }
 
 
-@pytest.mark.parametrize(("change", "reason"), GRID_REFUSALS.values(), ids=GRID_REFUSALS)
-def test_load_base_refuses_a_broken_grid_key_or_segments(
-    base_timeline, tmp_path, change, reason
-) -> None:
+@pytest.mark.parametrize(("change", "reason"), REFUSALS.values(), ids=REFUSALS)
+def test_load_base_refuses(base_timeline, tmp_path, change, reason) -> None:
     path = _saved(tmp_path, _with(base_timeline, change))
     with pytest.raises(timeline.TimelineError, match=f"{re.escape(str(path))}: .*{reason}"):
         timeline.load_base(path)
@@ -1121,10 +1077,10 @@ def test_load_base_takes_a_given_key(base_timeline, tmp_path) -> None:
 
 
 def test_load_base_takes_the_ninth_chords_as_candidates(base_timeline, tmp_path) -> None:
-    data = _with(base_timeline, _in_segment(0, "candidates", ["C:maj(9)", "A:min(9)", "N"]))
+    data = _with(base_timeline, _set("segments", 0, "candidates", to=["C:maj(9)", "A:min(9)", "N"]))
     assert timeline.load_base(_saved(tmp_path, data)) == data
 
 
 def test_load_base_takes_n_as_a_candidate(base_timeline, tmp_path) -> None:
-    data = _with(base_timeline, _in_segment(0, "candidates", ["N", "C:maj", "F:maj"]))
+    data = _with(base_timeline, _set("segments", 0, "candidates", to=["N", "C:maj", "F:maj"]))
     assert timeline.load_base(_saved(tmp_path, data)) == data

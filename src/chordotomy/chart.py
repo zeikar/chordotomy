@@ -15,7 +15,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from . import harmony, timeline
+from . import timeline
 from .chords import QUALITIES, ROOTS, _pitch_classes, inversion
 
 NOTE = re.compile(r"([A-G])([#b♯♭]?)")
@@ -313,11 +313,7 @@ def align(result: dict, chart: Chart) -> Alignment:
                 changed = {"chord": label, "bass": bass, "inversion": inversion(label, bass)}
                 segments.append({**s, **changed, "edited": True})
 
-    key = result["global_key"]
-    given = key["label"] if key is not None and key["source"] == "given" else None
-    chord_runs = timeline.chord_runs(segments)
-    key_info, regions, run_analyses = harmony.analyze(timeline.progression(chord_runs), given)
-    analyses = [a for run, a in zip(chord_runs, run_analyses, strict=True) for _ in run]
+    key_info, regions, analyses = timeline.run_harmony(segments, timeline.given_key(result))
     segments = [{**s, **a} for s, a in zip(segments, analyses, strict=True)]
     aligned = {**result, "global_key": key_info, "key_regions": regions, "segments": segments}
     taken = {i for i in path if i is not None}
