@@ -779,9 +779,7 @@ def _with_source_path(base_file, path):
     base_file.write_text(json.dumps(data))
 
 
-@pytest.mark.parametrize(
-    "path", ["/music/" + "x" * 300 + ".wav", "/music/a\x00b.wav", "/music/a\udc80b.wav"]
-)
+@pytest.mark.parametrize("path", ["/music/" + "x" * 300 + ".wav", "/music/a\x00b.wav"])
 def test_apply_with_a_source_path_no_file_can_be_named_is_an_error(
     spans_file, base_file, tmp_path, path
 ) -> None:
@@ -794,6 +792,25 @@ def test_apply_with_a_source_path_no_file_can_be_named_is_an_error(
     assert result.output.startswith("error: ")
     assert "Traceback" not in result.output
     assert _tree(tmp_path) == before
+
+
+def test_a_source_path_that_is_not_utf8_never_ends_in_a_traceback(
+    spans_file, base_file, monkeypatch
+) -> None:
+    # A lone surrogate is a file name Linux takes and macOS refuses, so the command may write or
+    # fail; either way it must print, and the name it prints has the surrogate in it.
+    _with_source_path(base_file, "/music/a\udc80b.wav")
+
+    result = _run("apply", spans_file, base_file)
+
+    assert result.exception is None or isinstance(result.exception, SystemExit)
+    assert result.output.startswith(("Wrote ", "error: "))
+    assert r"a\udc80b.read-chords.json" in result.output
+
+    monkeypatch.setattr("chordotomy.cli._write", lambda *args, **kwargs: None)
+    result = _run("apply", spans_file, base_file)
+    assert result.exit_code == 0, result.output
+    assert result.output.endswith("a\\udc80b.read-chords.json\n")
 
 
 def test_apply_with_an_output_name_too_long_is_an_error(spans_file, base_file, tmp_path) -> None:

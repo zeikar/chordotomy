@@ -121,8 +121,13 @@ def _announce(engine: Engine) -> None:
             )
 
 
+def _say(message: str, err: bool = False) -> None:
+    # A path that is not UTF-8 holds lone surrogates, which a UTF-8 terminal refuses to encode.
+    typer.echo(message.encode("utf-8", "backslashreplace").decode(), err=err)
+
+
 def _fail(message: str) -> typer.Exit:
-    typer.echo(f"error: {message}", err=True)
+    _say(f"error: {message}", err=True)
     return typer.Exit(1)
 
 
@@ -233,7 +238,7 @@ def analyze(
         raise _fail(str(exc)) from exc
 
     _write(output, timeline.encode(result), FORCE_HINT, force)
-    typer.echo(f"Wrote {output}")
+    _say(f"Wrote {output}")
 
 
 # readable=False: Typer would report an unreadable file as a usage error (exit 2), before the
@@ -265,7 +270,7 @@ def notes_command(
     labels = ", ".join(sorted({n.label for n in found}))
     _write(output, data)
     lines = text.count("\n")
-    typer.echo(
+    _say(
         f"Wrote {output}: {len(base['beats'])} beats, {lines} lines, {len(data) / 1000:.1f} kB; "
         f"instruments: {labels}"
     )
@@ -331,7 +336,7 @@ def apply(
     except spans.SpansError as exc:
         raise _fail(f"{spans_path}: {exc}") from exc
     _write(output, timeline.encode(result))
-    typer.echo(f"Wrote {output}")
+    _say(f"Wrote {output}")
 
 
 @app.command()
