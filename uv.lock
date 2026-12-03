@@ -322,6 +322,7 @@ version = "0.3.1"
 source = { editable = "." }
 dependencies = [
     { name = "librosa" },
+    { name = "mido" },
     { name = "soundfile" },
     { name = "typer" },
 ]
@@ -349,6 +350,7 @@ requires-dist = [
     { name = "beat-this", marker = "extra == 'model'", specifier = ">=1.1,<1.2" },
     { name = "librosa", specifier = ">=1.0" },
     { name = "lv-chordia", marker = "extra == 'model'", specifier = ">=1.1,<1.2" },
+    { name = "mido", specifier = ">=1.3" },
     { name = "mir-eval", marker = "extra == 'eval'", specifier = ">=0.8" },
     { name = "pooch", marker = "extra == 'eval'", specifier = ">=1.8" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },

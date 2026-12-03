@@ -9,8 +9,10 @@ tones, a `bpm` and an envelope `decay`; `chord_at` assumes the default tempo. Ke
 
 import re
 from collections.abc import Callable
+from pathlib import Path
 
 import librosa
+import mido
 import numpy as np
 import pytest
 from scipy.signal import fftconvolve
@@ -302,5 +304,65 @@ def mix() -> Callable[[Progression], np.ndarray]:
         impulse = rng.standard_normal(m) * np.exp(-np.arange(m) / SR / 0.25)
         y = y + fftconvolve(y, impulse)[: len(y)]
         return (y / np.abs(y).max() * 0.5).astype(np.float32)
+
+    return make
+
+
+@pytest.fixture
+def midi_file(tmp_path) -> Callable[..., Path]:
+    """Build a MIDI file under tmp_path and return its path.
+
+    tracks is a list of (name, channel, notes), a notes entry (start_tick, end_tick, pitch,
+    velocity) with end_tick None for a note never ended; a None name writes no track-name event.
+    meta is a list of (track_index, tick, MetaMessage), for tempo changes and for the free-text
+    events a dump must never carry. The first tempo is `tempo` at tick 0 on the first track;
+    None writes none. In a type 0 file every track's events share the one track, named after the
+    first. note_off_as_on0 ends notes with a velocity-0 note_on, as many writers do.
+    """
+
+    def make(
+        tracks,
+        meta=(),
+        midi_type: int = 1,
+        ticks_per_beat: int = 480,
+        tempo: int | None = 500000,
+        note_off_as_on0: bool = False,
+        filename: str = "song.mid",
+    ) -> Path:
+        events = []  # (track index, tick, order, message); an end sorts before a start
+        for index, (name, channel, notes) in enumerate(tracks):
+            if name is not None:
+                events.append((index, 0, -2, mido.MetaMessage("track_name", name=name)))
+            for start, end, pitch, velocity in notes:
+                events.append(
+                    (
+                        index,
+                        start,
+                        1,
+                        mido.Message("note_on", channel=channel, note=pitch, velocity=velocity),
+                    )
+                )
+                if end is not None:
+                    off = (
+                        mido.Message("note_on", channel=channel, note=pitch, velocity=0)
+                        if note_off_as_on0
+                        else mido.Message("note_off", channel=channel, note=pitch)
+                    )
+                    events.append((index, end, 0, off))
+        if tempo is not None:
+            events.append((0, 0, -1, mido.MetaMessage("set_tempo", tempo=tempo)))
+        events += [(i, tick, 0, msg) for i, tick, msg in meta]
+
+        midi = mido.MidiFile(type=midi_type, ticks_per_beat=ticks_per_beat)
+        for index in range(1 if midi_type == 0 else len(tracks)):
+            track = midi.add_track()
+            mine = [e for e in events if midi_type == 0 or e[0] == index]
+            now = 0
+            for _, tick, _, msg in sorted(mine, key=lambda e: (e[1], e[2])):
+                track.append(msg.copy(time=tick - now))
+                now = tick
+        path = tmp_path / filename
+        midi.save(path)
+        return path
 
     return make
