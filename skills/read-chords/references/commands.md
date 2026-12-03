@@ -10,7 +10,7 @@ Choose once, and use it for `analyze`, `notes` and `apply`. `uv` must be on `PAT
 
 1. **There is a plugin root:** `uv run --project '<plugin root>' chordotomy`.
 2. **A checkout:** `uv run --project '<checkout>' chordotomy`, where the checkout is the current working directory or the directory two levels above this skill's own directory, whichever has a `pyproject.toml` whose project name is `chordotomy`.
-3. **`uv` only:** `uvx --from 'chordotomy[model]==0.3.1' chordotomy`. On Linux put `--index https://download.pytorch.org/whl/cpu` before `--from`: PyPI's Linux torch is the much larger CUDA build. The first command run with this pin, whichever it is, installs about 600 MB, so tell the user in one line, go on without waiting, and allow up to 10 minutes. If uv cannot install it, use `uvx --from 'chordotomy==0.3.1' chordotomy` from then on, and tell the user; that is not a run error.
+3. **`uv` only:** `uvx --from 'chordotomy[model]==0.4.0' chordotomy`. On Linux put `--index https://download.pytorch.org/whl/cpu` before `--from`: PyPI's Linux torch is the much larger CUDA build. The first command run with this pin, whichever it is, installs about 600 MB, so tell the user in one line, go on without waiting, and allow up to 10 minutes. If uv cannot install it, use `uvx --from 'chordotomy==0.4.0' chordotomy` from then on, and tell the user; that is not a run error.
 4. **`chordotomy` is on `PATH`:** `chordotomy`.
 5. **None:** tell the user to install uv (https://docs.astral.sh/uv/) and stop.
 
@@ -22,9 +22,9 @@ Run this before anything else, with no exceptions, and with `<chordotomy>` the c
 <chordotomy> notes --help
 ```
 
-On the `uvx` branch use the bare pin, so it installs no torch: `uvx --from 'chordotomy==0.3.1' chordotomy notes --help`.
+On the `uvx` branch use the bare pin, so it installs no torch: `uvx --from 'chordotomy==0.4.0' chordotomy notes --help`.
 
-If it fails with `No such command 'notes'.`, the chordotomy it would run predates precision mode. Tell the user that precision mode runs from the Claude Code plugin or a checkout until a release carries it, and stop: no analysis, no reader. Any other failure is shown to the user, and the run stops.
+If it fails with `No such command 'notes'.`, the chordotomy it would run predates precision mode. Tell the user to update that checkout or install to 0.4.0 or later, and stop: no analysis, no reader. Any other failure is shown to the user, and the run stops.
 
 ## The MIDI
 

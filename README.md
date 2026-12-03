@@ -25,7 +25,7 @@ The analysis runs locally, and your audio never leaves your machine. The agent s
 - **Key and Roman numerals.** Key changes are found from the chords, and each passage is analyzed in its own key. Secondary dominants, secondary leading-tone chords and borrowed chords are labeled and highlighted; the viewer adds figured bass for inversions.
 - **The bass note and inversion** of each chord where a bass is heard, so slash chords (C/E, D/F♯) come out as such. A weak bass outside the chord is shown at root position instead of as a doubtful slash chord.
 - **A viewer** that plays the recording with its chords, plays the chords themselves to check them by ear, and lets you correct and enter chords.
-- **An agent skill** for Claude Code, Codex, Cursor and other agents, `extract-chords`, that writes out the chords of a recording or a YouTube link and explains the highlighted moves.
+- **Agent skills** for Claude Code, Codex, Cursor and other agents: `extract-chords`, which writes out the chords of a recording or a YouTube link and explains the highlighted moves, and `read-chords`, for the precision mode below.
 - **Precision mode, opt-in.** If you already have a transcription MIDI of the recording, an agent can read the chords from its notes, on the analyzer's beats, and `chordotomy apply` checks them and writes a timeline the viewer and `extract-chords` read like any other. It costs tokens and sends the transcribed notes to the model as text; see [Agent skills](#agent-skills).
 
 ## Quick start
@@ -111,13 +111,13 @@ In Claude Code, install them as a plugin, which runs the plugin's own copy of ch
 /plugin install chordotomy@chordotomy
 ```
 
-For any agent [skills.sh](https://skills.sh/zeikar/chordotomy) supports, Claude Code included, only `extract-chords` is installed this way:
+For any agent [skills.sh](https://skills.sh/zeikar/chordotomy) supports, Claude Code included:
 
 ```bash
-npx skills add zeikar/chordotomy --skill extract-chords
+npx skills add zeikar/chordotomy
 ```
 
-Installed that way, the skill runs the chordotomy release it was written for through `uvx`, with the model engine, which installs about 600 MB into uv's cache on its first run (on an Intel Mac, which torch no longer builds for, it falls back to the DSP engine). Then ask something like "get the chords of song.mp3" or "explain the harmony of <YouTube link>".
+Installed that way, a skill runs the chordotomy release it was written for through `uvx`, with the model engine, which installs about 600 MB into uv's cache on its first run (on an Intel Mac, which torch no longer builds for, it falls back to the DSP engine). Then ask something like "get the chords of song.mp3" or "explain the harmony of <YouTube link>".
 
 ### Precision mode: `read-chords` (opt-in)
 
@@ -125,7 +125,7 @@ Installed that way, the skill runs the chordotomy release it was written for thr
 
 It costs tokens, tens of thousands a song, and the skill gives an estimate once the notes are made, before the reader starts. The audio stays on your machine, but the transcribed notes, the melody included, reach the model as text. The agent is told to open only its brief and the notes, and that is an instruction, not a guard. The reading is a model's and can be wrong, so check it by ear in the viewer. It was measured on the model engine's beats; the plugin's default is the DSP engine, whose beats were not measured for this, so run `uv sync --extra model` in the plugin's directory first, or give it a timeline the model engine made.
 
-The reading is not picked up on its own: name `song.read-chords.json` (or `song.edited.read-chords.json`, which the viewer saves a corrected one as) when you ask for the chords or an explanation, and that file is the one used. It runs from the Claude Code plugin, which carries its `chord-reader` agent, or from a checkout, until a release carries `notes` and `apply`. Ask for it by name: "read the chords of song.mp3 from song.mid, in precision mode". [The evaluation section](https://github.com/zeikar/chordotomy/blob/main/docs/evaluation.md#chords-read-from-a-transcription) has what it scored on Tiny AAM.
+The reading is not picked up on its own: name `song.read-chords.json` (or `song.edited.read-chords.json`, which the viewer saves a corrected one as) when you ask for the chords or an explanation, and that file is the one used. The Claude Code plugin carries its `chord-reader` agent; installed through skills.sh, which carries no agents, a general-purpose agent or the session itself reads instead. Ask for it by name: "read the chords of song.mp3 from song.mid, in precision mode". [The evaluation section](https://github.com/zeikar/chordotomy/blob/main/docs/evaluation.md#chords-read-from-a-transcription) has what it scored on Tiny AAM.
 
 ## What it won't do
 
