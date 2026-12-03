@@ -9,9 +9,9 @@
 "use strict";
 
 const Core = ((Harmony) => {
-  // The viewer reads 4 to 11 and writes 11; an older file is upgraded in memory (see Edit.upgrade).
+  // The viewer reads 4 to 12 and writes 12; an older file is upgraded in memory (see Edit.upgrade).
   const MIN_SCHEMA_VERSION = 4;
-  const SCHEMA_VERSION = 11;
+  const SCHEMA_VERSION = 12;
   // The chord vocabulary lives in harmony.js, beside the analysis ported from Python, so it has
   // no copy here. A new quality still takes an entry in QUALITY_SUFFIX and MEMBER_STEPS below,
   // and, if its numeral suffix is new, in NUMERAL_SUFFIX, numeralParts' pattern and app.js's
@@ -390,6 +390,11 @@ const Core = ((Harmony) => {
     if (version >= 6 && !(engine && isText(engine.name) && isText(engine.version))) {
       return "This timeline's generator has a missing or invalid engine.";
     }
+    // null when analyze wrote the file; an agent-read one names the analysis that made its beats.
+    const base = generator?.base_engine;
+    if (version >= 12 && base !== null && !(base && isText(base.name) && isText(base.version))) {
+      return "This timeline's generator has a missing or invalid base_engine.";
+    }
     // Everything downstream (names, numerals, the chord sound) assumes the schema's vocabulary.
     // The key is null when there is no chord to estimate it from. An 11 calls the key
     // `global_key` and the key regions `key_regions`; a 10 called them `key` and `keys`.
@@ -492,12 +497,19 @@ const Core = ((Harmony) => {
     return null;
   }
 
-  // The recognizer that produced the chords, as the header shows it ("lv-chordia 1.1.0",
-  // "DSP 0.0.0"), or "" for a timeline that doesn't say.
+  // An engine as the header shows it ("lv-chordia 1.1.0", "DSP 0.0.0").
+  const nameVersion = (engine) => `${engine.name === "dsp" ? "DSP" : engine.name} ${engine.version}`;
+
+  // The recognizer that produced the chords, or "" for a timeline that doesn't say.
   function engineText(data) {
     const engine = data.generator?.engine;
-    if (!engine) return "";
-    return `${engine.name === "dsp" ? "DSP" : engine.name} ${engine.version}`;
+    return engine ? nameVersion(engine) : "";
+  }
+
+  // Where an agent-read timeline's beats came from, or "" when analyze wrote it.
+  function baseEngineText(data) {
+    const base = data.generator?.base_engine;
+    return base ? `beats from the ${nameVersion(base)} analysis` : "";
   }
 
   // Hearing the chords. Voicings are MIDI note numbers: 60 is middle C.
@@ -662,6 +674,7 @@ const Core = ((Harmony) => {
     closestVoicing,
     dueStrikes,
     engineText,
+    baseEngineText,
     formatTime,
     isHttpUrl,
     keyAt,

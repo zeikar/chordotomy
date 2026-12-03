@@ -336,7 +336,12 @@ const SEGMENT = {
 const DSP = { name: "dsp", version: "0.0.0" };
 const withSegment = (fields, version = 4) => ({
   schema_version: version,
-  generator: { name: "chordotomy", version: "0.0.0", ...(version >= 6 && { engine: DSP }) },
+  generator: {
+    name: "chordotomy",
+    version: "0.0.0",
+    ...(version >= 6 && { engine: DSP }),
+    ...(version >= 12 && { base_engine: null }),
+  },
   source: { path: "song.mp3", duration: 1.5 },
   // Schema 11 renamed the key.
   [version >= 11 ? "global_key" : "key"]: {
@@ -348,10 +353,10 @@ const withSegment = (fields, version = 4) => ({
   segments: [{ ...SEGMENT, ...fields }],
 });
 
-test("schema versions 4 to 11 are accepted", () => {
+test("schema versions 4 to 12 are accepted", () => {
   const ok = {
-    schema_version: 11,
-    generator: { name: "chordotomy", version: "0.0.0", engine: DSP },
+    schema_version: 12,
+    generator: { name: "chordotomy", version: "0.0.0", engine: DSP, base_engine: null },
     source: { path: "song.mp3", duration: 1, url: null },
     global_key: null,
     key_regions: [],
@@ -359,19 +364,38 @@ test("schema versions 4 to 11 are accepted", () => {
     segments: [],
   };
   assert.equal(Core.timelineProblem(ok), null);
+  const { base_engine, ...generator } = ok.generator;
+  assert.equal(Core.timelineProblem({ ...ok, schema_version: 11, generator }), null);
   // A 10 named them key and keys, and the key regions came with it.
   const { global_key: key, key_regions: keys, ...rest } = ok;
-  assert.equal(Core.timelineProblem({ ...rest, schema_version: 10, key, keys }), null);
-  const nine = { ...rest, schema_version: 9, key };
+  assert.equal(Core.timelineProblem({ ...rest, schema_version: 10, generator, key, keys }), null);
+  const nine = { ...rest, schema_version: 9, generator, key };
   assert.equal(Core.timelineProblem(nine), null);
   for (const version of [8, 7, 6, 5, 4]) {
     assert.equal(Core.timelineProblem({ ...nine, schema_version: version }), null);
   }
   assert.match(Core.timelineProblem({ ...nine, schema_version: 3 }), /schema version 3.*analyze again/);
-  assert.match(Core.timelineProblem({ ...ok, schema_version: 12 }), /versions 4 to 11.*newer chordotomy/);
+  assert.match(Core.timelineProblem({ ...ok, schema_version: 13 }), /versions 4 to 12.*newer chordotomy/);
   assert.match(Core.timelineProblem({ key: null }), /no schema_version/);
   assert.match(Core.timelineProblem([]), /no schema_version/);
   assert.match(Core.timelineProblem({ schema_version: 4 }), /no beats or segments/);
+});
+
+test("a 12 must carry a base_engine that is null or names an analysis", () => {
+  const timeline = (base_engine) => ({
+    ...withSegment({ edited: false }, 12),
+    source: { path: "song.mp3", duration: 1.5, url: null },
+    key_regions: [region(0, 2)],
+    generator: { name: "chordotomy", version: "0.0.0", engine: DSP, base_engine },
+  });
+  assert.equal(Core.timelineProblem(timeline(null)), null);
+  assert.equal(Core.timelineProblem(timeline({ name: "dsp", version: "0.3.1" })), null);
+  for (const value of ["dsp", [], {}, { name: "dsp" }, { name: 5, version: "1" }]) {
+    assert.match(Core.timelineProblem(timeline(value)), /generator has a missing or invalid base_engine/, JSON.stringify(value));
+  }
+  const missing = timeline(null);
+  delete missing.generator.base_engine;
+  assert.match(Core.timelineProblem(missing), /invalid base_engine/);
 });
 
 test("a 9 carries a source url that is null or a string", () => {
@@ -515,6 +539,16 @@ test("the engine reads as its name and version, the DSP's name in capitals", () 
   assert.equal(Core.engineText(generator({ name: "lv-chordia", version: "1.1.0" })), "lv-chordia 1.1.0");
   assert.equal(Core.engineText(generator(DSP)), "DSP 0.0.0");
   assert.equal(Core.engineText({ generator: { name: "chordotomy", version: "0.0.0" } }), "");
+  const read = (base_engine) => ({
+    generator: { name: "chordotomy", version: "0.3.1", engine: { name: "chord-reader", version: "0.3.1" }, base_engine },
+  });
+  assert.equal(Core.engineText(read(DSP)), "chord-reader 0.3.1");
+  assert.equal(Core.baseEngineText(read(null)), "");
+  assert.equal(Core.baseEngineText(read(DSP)), "beats from the DSP 0.0.0 analysis");
+  assert.equal(
+    Core.baseEngineText(read({ name: "lv-chordia", version: "1.1.0" })),
+    "beats from the lv-chordia 1.1.0 analysis",
+  );
 });
 
 test("chord and bass labels outside the schema are refused, not half-rendered", () => {

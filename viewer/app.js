@@ -139,7 +139,7 @@
     if (opened) installTimeline(opened, timelineFile.name);
   }
 
-  // The timeline in `file`, checked and upgraded to schema 11, or the reason it can't be shown.
+  // The timeline in `file`, checked and upgraded to schema 12, or the reason it can't be shown.
   async function readTimeline(file) {
     let data;
     try {
@@ -161,7 +161,7 @@
   // A long name is cut before its extensions, which always show: they are where a recording and
   // its timeline differ (.mp3, .chords.json, .prototype.chords.json). A `note` after the name
   // always shows too.
-  function showName(id, name, note = "") {
+  function showName(id, name, note = "", more = "") {
     const extensions = /(\.[^.\s]+)+$/.exec(name);
     const cut = extensions ? extensions.index : name.length;
     const head = document.createElement("span");
@@ -169,7 +169,8 @@
     head.textContent = name.slice(0, cut);
     tail.textContent = name.slice(cut) + (note && ` · ${note}`);
     $(id).replaceChildren(head, tail);
-    $(id).title = name;
+    // `more` is too long for the header, so it is only in the tooltip.
+    $(id).title = more ? `${name} · ${note} · ${more}` : name;
     $("files").hidden = false;
   }
 
@@ -221,7 +222,7 @@
     history = Edit.history(opened);
     saved = opened;
     timelineName = name;
-    showName("json-name", name, Core.engineText(opened));
+    showName("json-name", name, Core.engineText(opened), Core.baseEngineText(opened));
     $("empty").hidden = true;
     $("viewer").hidden = false;
     strip.scrollLeft = 0;
@@ -1051,7 +1052,7 @@
   document.addEventListener("click", () => (pressedAt = null));
   document.addEventListener("pointercancel", () => (pressedAt = null));
 
-  // Saving is allowed with nothing unsaved too: it writes an opened schema-4 to 10 file as an 11.
+  // Saving is allowed with nothing unsaved too: it writes an opened schema-4 to 11 file as a 12.
   $("save").addEventListener("click", (event) => {
     releaseFocus(event);
     save();

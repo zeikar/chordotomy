@@ -114,18 +114,27 @@ const TIMELINE_FIELDS = [
   "beats",
   "segments",
 ];
-// An 11 as an older schema wrote it: the key as `key`, the key regions as a 10's `keys` and gone
-// before that.
+// A 12 as an older schema wrote it: no `generator.base_engine` before 12, the key as `key` before
+// 11, the key regions as a 10's `keys` and gone before that.
 function older(timeline, version, fields = {}) {
-  const { global_key: key, key_regions: keys, ...rest } = timeline;
+  const { global_key: key, key_regions: keys, generator, ...rest } = timeline;
+  const { base_engine, ...generatorBefore12 } = generator;
+  const names = version === 11 ? { global_key: key, key_regions: keys } : { key };
   const regions = version === 10 ? { keys } : {};
-  return deepFreeze({ ...rest, schema_version: version, key, ...regions, ...fields });
+  return deepFreeze({
+    ...rest,
+    schema_version: version,
+    generator: generatorBefore12,
+    ...names,
+    ...regions,
+    ...fields,
+  });
 }
 const spans = (timeline) => timeline.segments.map((s) => [s.start_beat, s.end_beat]);
 const numerals = (timeline) => timeline.segments.map((s) => s.numeral);
 
-test("upgrade turns a schema-4 timeline into an 11 by the DSP with nothing edited", () => {
-  assert.equal(base.schema_version, 11);
+test("upgrade turns a schema-4 timeline into a 12 by the DSP with nothing edited", () => {
+  assert.equal(base.schema_version, 12);
   assert.deepEqual(base.source, { path: "song.mp3", duration: 5.0, url: null });
   assert.deepEqual(Object.keys(base), TIMELINE_FIELDS);
   // A 4 was analyzed in its one key, so that is its one region.
@@ -137,6 +146,7 @@ test("upgrade turns a schema-4 timeline into an 11 by the DSP with nothing edite
     ["name", "chordotomy"],
     ["version", "0.0.0"],
     ["engine", { name: "dsp", version: "0.0.0" }],
+    ["base_engine", null],
   ]);
   assert.ok(base.segments.every((segment) => segment.edited === false));
   base.segments.forEach((segment, index) => {
@@ -147,31 +157,32 @@ test("upgrade turns a schema-4 timeline into an 11 by the DSP with nothing edite
   assert.equal(Edit.upgrade(base), base);
 });
 
-test("upgrade turns a schema-5 timeline into an 11 by the DSP, keeping its edits", () => {
+test("upgrade turns a schema-5 timeline into a 12 by the DSP, keeping its edits", () => {
   const v5 = older(setChord(base, 2, "D:7", "F#"), 5, {
     generator: { name: "chordotomy", version: "0.1.0" },
   });
   const upgraded = Edit.upgrade(v5);
-  assert.equal(upgraded.schema_version, 11);
+  assert.equal(upgraded.schema_version, 12);
   assert.deepEqual(upgraded.generator, {
     name: "chordotomy",
     version: "0.1.0",
     engine: { name: "dsp", version: "0.1.0" },
+    base_engine: null,
   });
   assert.equal(upgraded.segments, v5.segments);
   assert.deepEqual(Object.keys(upgraded), TIMELINE_FIELDS);
 });
 
-test("upgrade turns a schema-6 timeline into an 11 that keeps its generator and segments", () => {
+test("upgrade turns a schema-6 timeline into a 12 that keeps its engine and segments", () => {
   const v6 = older(setChord(base, 2, "D:7", "F#"), 6);
   const upgraded = Edit.upgrade(v6);
-  assert.equal(upgraded.schema_version, 11);
-  assert.equal(upgraded.generator, v6.generator);
+  assert.equal(upgraded.schema_version, 12);
+  assert.deepEqual(upgraded.generator, { ...v6.generator, base_engine: null });
   assert.equal(upgraded.segments, v6.segments);
   assert.deepEqual(Object.keys(upgraded), TIMELINE_FIELDS);
 });
 
-test("upgrade turns a schema-7 timeline into an 11 that keeps its generator and segments", () => {
+test("upgrade turns a schema-7 timeline into a 12 that keeps its engine and segments", () => {
   const generator = {
     name: "chordotomy",
     version: "0.0.0",
@@ -179,8 +190,8 @@ test("upgrade turns a schema-7 timeline into an 11 that keeps its generator and 
   };
   const v7 = older(setChord(base, 2, "D:7", "F#"), 7, { generator });
   const upgraded = Edit.upgrade(v7);
-  assert.equal(upgraded.schema_version, 11);
-  assert.equal(upgraded.generator, generator);
+  assert.equal(upgraded.schema_version, 12);
+  assert.deepEqual(upgraded.generator, { ...generator, base_engine: null });
   assert.equal(upgraded.segments, v7.segments);
   assert.deepEqual(Object.keys(upgraded), TIMELINE_FIELDS);
   assert.equal(Edit.upgrade(upgraded), upgraded);
@@ -489,7 +500,7 @@ function analyzed(chords) {
     return segment;
   });
   return deepFreeze({
-    schema_version: 11,
+    schema_version: 12,
     generator: base.generator,
     source: { path: "song.mp3", duration: total / 2, url: null },
     global_key: key,
@@ -511,6 +522,17 @@ const modulating = analyzed([
   ["F:maj", 6],
 ]);
 const savedProblem = (timeline) => Core.timelineProblem(JSON.parse(Edit.serialize(timeline)));
+
+test("an 11 keeps its key and key regions by identity, and gains a null base_engine", () => {
+  const eleven = older(modulating, 11);
+  const upgraded = Edit.upgrade(eleven);
+  assert.deepEqual(upgraded, modulating);
+  assert.deepEqual(Object.keys(upgraded.generator).slice(-2), ["engine", "base_engine"]);
+  assert.equal(upgraded.global_key, eleven.global_key);
+  assert.equal(upgraded.key_regions, eleven.key_regions);
+  assert.equal(upgraded.segments, eleven.segments);
+  assert.equal(Edit.upgrade(upgraded), upgraded); // a 12 as it is
+});
 
 test("upgrade gives a 10's key and key regions schema 11's names, and keeps them", () => {
   const ten = older(modulating, 10);
@@ -576,7 +598,7 @@ test("serialize writes the file as the CLI does", () => {
   const timeline = setChord(base, 1, "F#:hdim7", "F#");
   const text = Edit.serialize(timeline);
   assert.deepEqual(JSON.parse(text), timeline);
-  assert.ok(text.startsWith('{\n  "schema_version": 11,\n'));
+  assert.ok(text.startsWith('{\n  "schema_version": 12,\n'));
   assert.ok(text.endsWith("}\n"));
   assert.ok(text.includes('"numeral": "viiø7/V"'));
   // The key regions follow the key, as the CLI writes them, each in its own field order.
@@ -593,11 +615,27 @@ test("a 6 keeps the engine it was read with, through the upgrade and an edit to 
   };
   const model = older(base, 6, { generator });
   const upgraded = Edit.upgrade(model);
-  assert.equal(upgraded.generator, generator);
-  assert.equal(Edit.upgrade(upgraded), upgraded); // an 11 as it is
+  assert.deepEqual(upgraded.generator, { ...generator, base_engine: null });
+  assert.equal(Edit.upgrade(upgraded), upgraded); // a 12 as it is
   const saved = JSON.parse(Edit.serialize(setChord(upgraded, 1, "F#:hdim7", "F#")));
-  assert.equal(saved.schema_version, 11);
+  assert.equal(saved.schema_version, 12);
+  assert.deepEqual(Object.entries(saved.generator), [...Object.entries(generator), ["base_engine", null]]);
+});
+
+test("a chord-reader 12 keeps its engine and base_engine through an edit and the saved file", () => {
+  const generator = {
+    name: "chordotomy",
+    version: "0.3.1",
+    engine: { name: "chord-reader", version: "0.3.1" },
+    base_engine: { name: "dsp", version: "0.3.1" },
+  };
+  const reader = deepFreeze({ ...base, generator });
+  assert.equal(Edit.upgrade(reader), reader);
+  const edited = setChord(reader, 1, "F#:hdim7", "F#");
+  assert.equal(edited.generator, generator);
+  const saved = JSON.parse(Edit.serialize(edited));
   assert.deepEqual(Object.entries(saved.generator), Object.entries(generator));
+  assert.equal(Core.timelineProblem(saved), null);
 });
 
 test("a 9 keeps its source url through the upgrade and an edit to the saved file", () => {

@@ -16,31 +16,39 @@ const Edit = ((Harmony) => {
     Harmony.ROOTS.flatMap((root) => Harmony.QUALITY_NAMES.map((quality) => `${root}:${quality}`)),
   );
 
-  // A schema-4 to 10 timeline as an 11, fields in timeline.py's order. An 11 calls the whole
+  // A schema-4 to 11 timeline as a 12, fields in timeline.py's order. A 12 adds
+  // `generator.base_engine`, null for a file that no agent read. An 11 calls the whole
   // song's key `global_key` and the key regions `key_regions`, which a 10 called `key` and `keys`.
   // Before 10 there were no regions: an older file was analyzed in its one key, so that is its one
   // region over the beats (none when it has no key). Before 9 there was no `source.url`, so it is
   // null whatever an older file carried, and a stray string never survives. Before 6 only the DSP
   // wrote files, so the engine is the DSP at the chordotomy version that wrote the file. A 4 had
-  // no edits, so every segment gets `edited: false`, last. An 11 is returned as is.
+  // no edits, so every segment gets `edited: false`, last. A 12 is returned as is.
   function upgrade(data) {
     const version = data.schema_version;
-    if (version === 11) return data;
+    if (version === 12) return data;
     const { generator, key, beats } = data;
+    const [globalKey, keyRegions] =
+      version === 11
+        ? [data.global_key, data.key_regions]
+        : [
+            key,
+            version === 10
+              ? data.keys
+              : key == null
+                ? []
+                : [{ start_beat: 0, end_beat: beats.length, label: key.label }],
+          ];
     return {
-      schema_version: 11,
-      generator:
-        version < 6
-          ? { ...generator, engine: { name: "dsp", version: generator.version } }
-          : generator,
+      schema_version: 12,
+      generator: {
+        ...generator,
+        ...(version < 6 && { engine: { name: "dsp", version: generator.version } }),
+        base_engine: null,
+      },
       source: version < 9 ? { ...data.source, url: null } : data.source,
-      global_key: key,
-      key_regions:
-        version === 10
-          ? data.keys
-          : key == null
-            ? []
-            : [{ start_beat: 0, end_beat: beats.length, label: key.label }],
+      global_key: globalKey,
+      key_regions: keyRegions,
       beats,
       segments:
         version === 4
