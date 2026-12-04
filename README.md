@@ -80,10 +80,11 @@ The `model` extra adds lv-chordia, Beat This! and torch, and takes about twice t
 
 ## Accuracy
 
-`chordotomy evaluate` scores both engines on two public datasets with mir_eval, weighted by duration, beside other open-source chord recognizers run on the same audio. `root` asks for the right root, `majmin` for the right major or minor triad, and `sevenths` for the right seventh chord too.
+`chordotomy evaluate` scores both engines on two public datasets with mir_eval, weighted by duration, beside other open-source chord recognizers run on the same audio; the † row was measured outside `evaluate`, once per track, and no command reproduces it. `root` asks for the right root, `majmin` for the right major or minor triad, and `sevenths` for the right seventh chord too.
 
 | | Tiny AAM root | majmin | sevenths | GuitarSet root | majmin | sevenths |
 |---|---|---|---|---|---|---|
+| **chordotomy, precision mode**† | 0.971 | 0.971 | 0.971 | – | – | – |
 | **chordotomy, model engine** | 0.955 | 0.950 | 0.914 | 0.854 | 0.900 | 0.847 |
 | lv-chordia, its own output | 0.951 | 0.947 | 0.911 | 0.846 | 0.893 | 0.839 |
 | BTC (Park et al., 2019) | 0.931 | 0.920 | 0.880 | 0.809 | 0.864 | 0.775 |
@@ -92,9 +93,9 @@ The `model` extra adds lv-chordia, Beat This! and torch, and takes about twice t
 | crema (McFee and Bello, 2017) | 0.898 | 0.893 | 0.794 | 0.816 | 0.873 | 0.785 |
 | **chordotomy, DSP front end** | 0.842 | 0.803 | 0.768 | 0.722 | 0.696 | 0.583 |
 
-Tiny AAM is 20 mixed tracks annotated in major and minor; GuitarSet is 180 solo-guitar accompaniment takes, which Beat This! trained on, so each take is scored with the Beat This! checkpoint that did not. These are numbers for development, not a benchmark claim; [docs/evaluation.md](https://github.com/zeikar/chordotomy/blob/main/docs/evaluation.md) has every column, the versions and settings, and the caveats.
+Tiny AAM is 20 mixed tracks annotated in major and minor; GuitarSet is 180 solo-guitar accompaniment takes, which Beat This! trained on, so each take is scored with the Beat This! checkpoint that did not. These are numbers for development, not a benchmark claim; [docs/evaluation.md](https://github.com/zeikar/chordotomy/blob/main/docs/evaluation.md) has every column of the other rows, the versions and settings, and the caveats.
 
-A reference point for precision mode, not a row of the table: on the same 20 Tiny AAM tracks, a Claude Opus agent reading tsumugi's transcription of each (the notes as text, on the model engine's beats) scored 0.971 root, 0.971 majmin and 0.971 sevenths, against the model engine's 0.955, 0.950 and 0.914 and tsumugi's own chord markers, normalized to this vocabulary, 0.934, 0.926 and 0.820. Each transcription and reading was run once, on synthesized major and minor music, tsumugi's training data is undisclosed, and the plugin's default DSP beats were not measured for this; real band recordings, their sevenths and their basses were not scored. [The evaluation section](https://github.com/zeikar/chordotomy/blob/main/docs/evaluation.md#chords-read-from-a-transcription) has the conditions.
+† Opt-in: the same audio, but also a transcriber and a language model, neither part of chordotomy. A Claude Opus agent read tsumugi's transcription of each track, the notes as text, on the model engine's beats. Each transcription and reading was run once, two or three tracks to an agent, with the prompt before its last rules were added, and tsumugi's training data is undisclosed. tsumugi's own chord markers, normalized to this vocabulary, score 0.934, 0.926 and 0.820. The music is synthesized and annotated in major and minor, where `sevenths`, for every row, only adds to `majmin` a check for sevenths not in the reference (the readings wrote none). GuitarSet was read on five takes, too few to report and on beats trained on them; real band recordings, their sevenths and their basses were not scored, and the plugin's default DSP beats were not measured for this. [The evaluation section](https://github.com/zeikar/chordotomy/blob/main/docs/evaluation.md#chords-read-from-a-transcription) has the conditions.
 
 ## Viewer
 
