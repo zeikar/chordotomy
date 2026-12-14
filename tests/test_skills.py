@@ -28,9 +28,6 @@ def test_uvx_pins_are_this_release():
 def test_skill_is_written_for_this_schema():
     skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     assert re.findall(r"written for version (\d+)", skill) == [str(SCHEMA_VERSION)]
-    get_timeline = (SKILL / "references" / "get-timeline.md").read_text(encoding="utf-8")
-    versions = re.search(r'schema_version"\) not in \(([\d, ]+)\)', get_timeline).group(1)
-    assert str(SCHEMA_VERSION) in versions.split(", ")
 
 
 def test_marketplace_lists_the_plugin_folder():

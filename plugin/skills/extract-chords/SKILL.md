@@ -1,6 +1,6 @@
 ---
 name: extract-chords
-description: This skill should be used when the user wants the chords of a recording, a YouTube (or other yt-dlp-supported) link, or a chordotomy timeline file (`.chords.json`, `.read-chords.json` or `.edited.read-chords.json`) written out or explained, e.g. "what are the chords of song.mp3", "get the chords of this YouTube video <link>", "chord chart for this recording", "what key is this song in", "explain the harmony of song.mp3", "why does the progression in this track work", "find the secondary dominants / borrowed chords in this recording", "Roman-numeral analysis of this audio file". Runs the local chordotomy analyzer, writes out the key and the chords on a timeline, and explains the harmony when asked. Not for a song named without a recording, link or timeline, a progression typed as text, sheet music, or a melody. Not for precision mode or a transcription MIDI, which `read-chords` handles.
+description: This skill should be used when the user wants the chords of an audio file or a chordotomy timeline file (`.chords.json`, `.read-chords.json` or `.edited.read-chords.json`) written out or explained, e.g. "what are the chords of song.mp3", "chord chart for this recording", "what key is this song in", "explain the harmony of song.mp3", "why does the progression in this track work", "find the secondary dominants / borrowed chords in this recording", "Roman-numeral analysis of this audio file". Runs the local chordotomy analyzer, writes out the key and the chords on a timeline, and explains the harmony when asked. Not for a song named, or linked, without an audio file or a timeline, a progression typed as text, sheet music, or a melody. Not for precision mode or a transcription MIDI, which `read-chords` handles.
 ---
 
 # Extract and explain a song's chords with chordotomy
@@ -17,7 +17,7 @@ Decide what to write from the request:
 
 ## Step 1: Get the timeline
 
-Follow **`references/get-timeline.md`**: it reuses an existing timeline, picks and runs the analyzer, and downloads a URL's audio. It uses the **compact view**, the command in Step 2.
+Follow **`references/get-timeline.md`**: it reuses an existing timeline, or picks and runs the analyzer. It uses the **compact view**, the command in Step 2.
 
 chordotomy's docs, named below, are at https://github.com/zeikar/chordotomy/tree/main/docs.
 
@@ -37,7 +37,7 @@ The fields:
 
 - **`generator.engine`:** the chord recognizer that produced `chord` (and `candidates`, except for `chord-reader`): `name` (`dsp`, chordotomy's own DSP front end; `lv-chordia`, a pretrained model; or `chord-reader`, where an agent read the chords from a note transcription and `chordotomy apply` checked them) and `version` (chordotomy's version for `dsp` and `chord-reader`, the lv-chordia package version for `lv-chordia`).
 - **`generator.base_engine`:** the engine (`name`, `version`) of the analysis whose beats the timeline stands on; `null` unless the engine is `chord-reader`.
-- **`source`:** `path`, the audio, and `url`, the web page the recording came from (`null` for a local file).
+- **`source`:** `path`, the audio, and `url`, the web page the recording came from (`null` when none was given).
 - **`global_key`:** the whole-song estimate: `label` (`C:maj`, `A:min`), `source` (`estimated` or `given`), and `candidates` (the estimator's ranking, with no scores). In a song with several key regions it is the key that reads best over all of it, which can differ from every region's. `global_key: null` means the timeline has no chord to estimate a key from; say so. The `edited` flags don't show whether the analyzer found no chords or the user cleared them, so don't say which. With `source: given`, mention when `candidates[0]` differs from the given key.
 - **`key_regions`:** the key regions, contiguous over the beats: `start_beat`, `end_beat`, `label`. The compact view prints each as `[start_time, label]`. One region when `global_key.source` is `given`; `[]` when `global_key` is `null`.
 - **Per segment:**
@@ -87,7 +87,7 @@ Then offer follow-ups:
 
 ## Additional Resources
 
-- **`references/get-timeline.md`:** getting the timeline, from audio or a URL.
+- **`references/get-timeline.md`:** getting the timeline from audio.
 - **`references/spelling.md`:** spelling keys, chord symbols, roots and basses.
 - **`references/explain.md`:** explaining the harmony: which moves to pick, and the output.
 - **`references/moves.md`:** how to explain each kind of move, and figured bass.

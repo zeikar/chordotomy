@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "chordotomy",
-      "description": "Get a song's chords and have its harmony explained in Claude Code: runs the local chordotomy analyzer on a recording or a YouTube link, writes out the key and chords, and explains its secondary dominants, borrowed chords, and inversions. An opt-in precision mode reads the chords from a transcription MIDI you supply.",
+      "description": "Get a song's chords and have its harmony explained in Claude Code: runs the local chordotomy analyzer on a recording, writes out the key and chords, and explains its secondary dominants, borrowed chords, and inversions. An opt-in precision mode reads the chords from a transcription MIDI you supply.",
       "source": "./plugin"
     }
   ]

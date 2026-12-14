@@ -25,7 +25,7 @@ The analysis runs locally, and your audio never leaves your machine. The agent s
 - **Key and Roman numerals.** Key changes are found from the chords, and each passage is analyzed in its own key. Secondary dominants, secondary leading-tone chords and borrowed chords are labeled and highlighted; the viewer adds figured bass for inversions.
 - **The bass note and inversion** of each chord where a bass is heard, so slash chords (C/E, D/F♯) come out as such. A weak bass outside the chord is shown at root position instead of as a doubtful slash chord.
 - **A viewer** that plays the recording with its chords, plays the chords themselves to check them by ear, and lets you correct and enter chords.
-- **Agent skills** for Claude Code, Codex, Cursor and other agents: `extract-chords`, which writes out the chords of a recording or a YouTube link and explains the highlighted moves, and `read-chords`, for the precision mode below.
+- **Agent skills** for Claude Code, Codex, Cursor and other agents: `extract-chords`, which writes out the chords of a recording and explains the highlighted moves, and `read-chords`, for the precision mode below.
 - **Precision mode, opt-in.** If you already have a transcription MIDI of the recording, an agent can read the chords from its notes, on the analyzer's beats, and `chordotomy apply` checks them and writes a timeline the viewer and `extract-chords` read like any other. It costs tokens and sends the transcribed notes to the model as text; see [Agent skills](#agent-skills).
 
 ## Quick start
@@ -103,7 +103,7 @@ The [viewer](https://zeikar.dev/chordotomy/) plays a recording with its chord ti
 
 ## Agent skills
 
-The repo carries two skills. `extract-chords` writes out the key and the chords of a recording or a YouTube link on a timeline, and on request explains the key changes, secondary dominants, borrowed chords and bass lines. It runs `chordotomy analyze` locally (it needs uv and python3; a link also needs ffmpeg, and yt-dlp runs through `uvx`) and reads the JSON. The audio stays on your machine; only the chord timeline, as text, reaches the agent.
+The repo carries two skills. `extract-chords` writes out the key and the chords of a recording on a timeline, and on request explains the key changes, secondary dominants, borrowed chords and bass lines. It runs `chordotomy analyze` locally (it needs uv and python3) and reads the JSON. The audio stays on your machine; only the chord timeline, as text, reaches the agent.
 
 In Claude Code, install them as a plugin:
 
@@ -118,7 +118,7 @@ For any agent [skills.sh](https://skills.sh/zeikar/chordotomy) supports, Claude 
 npx skills add zeikar/chordotomy
 ```
 
-Either way, outside a chordotomy checkout a skill runs the chordotomy release it was written for through `uvx`, with the model engine, which installs about 600 MB into uv's cache on its first run (on an Intel Mac, which torch no longer builds for, it falls back to the DSP engine). Then ask something like "get the chords of song.mp3" or "explain the harmony of <YouTube link>".
+Either way, outside a chordotomy checkout a skill runs the chordotomy release it was written for through `uvx`, with the model engine, which installs about 600 MB into uv's cache on its first run (on an Intel Mac, which torch no longer builds for, it falls back to the DSP engine). Then ask something like "get the chords of song.mp3" or "explain the harmony of song.mp3".
 
 ### Precision mode: `read-chords` (opt-in)
 
