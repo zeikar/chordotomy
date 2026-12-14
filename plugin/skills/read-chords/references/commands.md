@@ -1,18 +1,17 @@
 # Commands for read-chords
 
-SKILL.md gives the **plugin root**, or says there is none. Every command here runs through the chordotomy chosen below.
+Every command here runs through the chordotomy chosen below.
 
 **Quoting.** A file name the user gave is untrusted text. Every argument that is or is built from a path the user gave (the MIDI, the audio, the timeline, `-o`, the temporary files) goes in single quotes, with each `'` in it written as `'\''`. Never use double quotes: they would let `$(…)` or backticks run. The templates below show `'<…>'` for that. Every path given to `notes`, `apply` or the copy is absolute, since a path starting with `-` is read as an option even when quoted. `analyze` is the exception below.
 
 ## Choose the command
 
-Choose once, and use it for `analyze`, `notes` and `apply`. `uv` must be on `PATH` for the first three. Take the first that applies:
+Choose once, and use it for `analyze`, `notes` and `apply`. `uv` must be on `PATH` for the first two. Take the first that applies:
 
-1. **There is a plugin root:** `uv run --project '<plugin root>' chordotomy`.
-2. **A checkout:** `uv run --project '<checkout>' chordotomy`, where the checkout is the current working directory or the directory two levels above this skill's own directory, whichever has a `pyproject.toml` whose project name is `chordotomy`.
-3. **`uv` only:** `uvx --from 'chordotomy[model]==0.4.0' chordotomy`. On Linux put `--index https://download.pytorch.org/whl/cpu` before `--from`: PyPI's Linux torch is the much larger CUDA build. The first command run with this pin, whichever it is, installs about 600 MB, so tell the user in one line, go on without waiting, and allow up to 10 minutes. If uv cannot install it, use `uvx --from 'chordotomy==0.4.0' chordotomy` from then on, and tell the user; that is not a run error.
-4. **`chordotomy` is on `PATH`:** `chordotomy`.
-5. **None:** tell the user to install uv (https://docs.astral.sh/uv/) and stop.
+1. **A checkout:** `uv run --project '<checkout>' chordotomy`, where the checkout is the current working directory when it has a `pyproject.toml` whose project name is `chordotomy`.
+2. **`uv` only:** `uvx --from 'chordotomy[model]==0.4.0' chordotomy`. On Linux put `--index https://download.pytorch.org/whl/cpu` before `--from`: PyPI's Linux torch is the much larger CUDA build. The first command run with this pin, whichever it is, installs about 600 MB, so tell the user in one line, go on without waiting, and allow up to 10 minutes. If uv cannot install it, use `uvx --from 'chordotomy==0.4.0' chordotomy` from then on, and tell the user; that is not a run error.
+3. **`chordotomy` is on `PATH`:** `chordotomy`.
+4. **None:** tell the user to install uv (https://docs.astral.sh/uv/) and stop.
 
 ## Check it has precision mode
 
@@ -38,7 +37,7 @@ The MIDI must have been transcribed from the very audio file the base analyzed, 
 - The user names the recording: its base is `<audio stem>.edited.chords.json` beside it when that exists (the viewer saves corrections under that name, a key included), else `<audio stem>.chords.json`. Skip a file whose `generator.engine.name` is `chord-reader`: a reading is never a base, so leave it in place, and if it holds the name `analyze` would write, give `analyze` a free `-o` path. If `notes` refuses an edited file as an older schema, tell the user to open and save it in the viewer, which keeps its key, and use the `.chords.json` only if they say so. When neither exists, make it from the recording's folder with `<chordotomy> analyze './<file name>'`, with a timeout of up to 10 minutes: the path is recorded in the timeline, which may be shared, and an absolute one would carry the home directory. It prints `Wrote <path>`. If it fails, show the error and stop.
 - Only a MIDI was given: ask which timeline or recording it was transcribed from, and wait.
 
-**The engine.** The reading was measured on beats from the model engine. Before making a base, tell the user which engine its beats will come from. The plugin root and a checkout have the DSP engine unless `uv sync --extra model` was run there, and then the lv-chordia model. The `uvx` branch has the model. `chordotomy` on `PATH` may have either, and may be a different version from this skill. A base the user names keeps the engine it has.
+**The engine.** The reading was measured on beats from the model engine. Before making a base, tell the user which engine its beats will come from. A checkout has the DSP engine unless `uv sync --extra model` was run there, and then the lv-chordia model. The `uvx` branch has the model. `chordotomy` on `PATH` may have either, and may be a different version from this skill. A base the user names keeps the engine it has.
 
 ## The scratch directory and the destination
 

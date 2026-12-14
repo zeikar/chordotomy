@@ -12,7 +12,7 @@ The chordotomy analyzer gives a recording's beats. Here an agent reads the chord
 - The MIDI is an input only. No MIDI or notation is written.
 - `notes` and `apply` run no model, and no chordotomy command calls a language model.
 
-**Plugin root:** `${CLAUDE_PLUGIN_ROOT}`. If that is a directory with a `pyproject.toml` in it, this skill runs from the chordotomy Claude Code plugin, and that directory is the plugin root. Otherwise (empty, still a `${…}` placeholder, or no `pyproject.toml` there) there is no plugin root. `references/commands.md` cannot hold the placeholder, so it is handed over here: carry the plugin root, or its absence, into every step. `<skill dir>` below is this skill's own directory.
+`<skill dir>` below is this skill's own directory.
 
 ## Steps before the reader
 

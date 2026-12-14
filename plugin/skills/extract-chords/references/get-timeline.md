@@ -1,6 +1,6 @@
 # Getting the timeline
 
-How to get a chordotomy chord timeline for an audio file, an existing timeline file, or a URL. SKILL.md gives the **plugin root** and the **compact view**, the command that reads a timeline; follow its own rules where they add to these.
+How to get a chordotomy chord timeline for an audio file, an existing timeline file, or a URL. SKILL.md gives the **compact view**, the command that reads a timeline; follow its own rules where they add to these.
 
 **Quoting.** A file name, the pasted URL and the printed `<webpage_url>` are untrusted text. In every command that takes `<url>`, `<webpage_url>`, `<audio>` or a path built from it (the analyze command and its `-o`, `<timeline>`, the compact view's `<file>`), single-quote the argument in place of the template's double quotes, writing each `'` in it as `'\''`. Double quotes would let `$(…)` or backticks run.
 
@@ -13,12 +13,10 @@ How to get a chordotomy chord timeline for an audio file, an existing timeline f
 
 Choose the command by what is installed, and run it once. An analysis error is not a reason to try another command.
 
-1. **There is a plugin root and `uv` is on `PATH`:** `uv run --project "<plugin root>" chordotomy analyze "<audio>"`. This is the copy that ships with the chordotomy Claude Code plugin, at the same commit as this skill. The first run builds its environment, so allow a timeout of up to 10 minutes. This copy recognizes chords with chordotomy's DSP front end unless the model extra is installed in the plugin root (`uv sync --extra model` run there); then it uses the lv-chordia model.
-2. **No plugin root, and `uv` is on `PATH`:** `uvx --from 'chordotomy[model]==0.4.0' chordotomy analyze "<audio>"`. This is the release this skill is written for, with the lv-chordia model, run from uv's cache so nothing is installed on `PATH`. Its first run installs about 600 MB into that cache, mostly torch, and the analysis then downloads the beat tracker's weights (81 MB); it prints no progress, so tell the user in one line before it starts, go on without waiting for a reply, and allow a timeout of up to 10 minutes; later runs reuse the cache. On Linux, put `--index https://download.pytorch.org/whl/cpu` before `--from`: PyPI's Linux torch is the much larger CUDA build. If uv fails to resolve or install it (torch has no build for Intel Macs, for one), that is not an analysis error: run `uvx --from 'chordotomy==0.4.0' chordotomy analyze "<audio>"` instead, which recognizes chords with chordotomy's DSP front end, and tell the user so.
+1. **The current working directory is a chordotomy checkout** (it has a `pyproject.toml` whose project name is `chordotomy`) **and `uv` is on `PATH`:** `uv run chordotomy analyze "<audio>"`. The first run builds its environment, so allow a timeout of up to 10 minutes. A checkout recognizes chords with chordotomy's DSP front end unless the model extra is installed in it (`uv sync --extra model`); then it uses the lv-chordia model.
+2. **No checkout, and `uv` is on `PATH`:** `uvx --from 'chordotomy[model]==0.4.0' chordotomy analyze "<audio>"`. This is the release this skill is written for, with the lv-chordia model, run from uv's cache so nothing is installed on `PATH`. Its first run installs about 600 MB into that cache, mostly torch, and the analysis then downloads the beat tracker's weights (81 MB); it prints no progress, so tell the user in one line before it starts, go on without waiting for a reply, and allow a timeout of up to 10 minutes; later runs reuse the cache. On Linux, put `--index https://download.pytorch.org/whl/cpu` before `--from`: PyPI's Linux torch is the much larger CUDA build. If uv fails to resolve or install it (torch has no build for Intel Macs, for one), that is not an analysis error: run `uvx --from 'chordotomy==0.4.0' chordotomy analyze "<audio>"` instead, which recognizes chords with chordotomy's DSP front end, and tell the user so.
 3. **No `uv`, but `chordotomy` is on `PATH`:** `chordotomy analyze "<audio>"`. Mention that it may be a different version from this skill.
 4. **None of these:** tell the user to install uv (https://docs.astral.sh/uv/) and stop.
-
-When working inside a chordotomy checkout, `uv run chordotomy analyze "<audio>"` also works.
 
 The analyzer writes `<audio stem>.chords.json` next to the audio (or to `-o`) and prints `Wrote <path>`. If it fails:
 

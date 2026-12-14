@@ -1,6 +1,6 @@
 ---
 name: extract-chords
-description: This skill should be used when the user wants the chords of a recording, a YouTube (or other yt-dlp-supported) link, or a chordotomy timeline file (`.chords.json`, `.read-chords.json` or `.edited.read-chords.json`) written out or explained, e.g. "what are the chords of song.mp3", "get the chords of this YouTube video <link>", "chord chart for this recording", "what key is this song in", "explain the harmony of song.mp3", "why does the progression in this track work", "find the secondary dominants / borrowed chords in this recording", "Roman-numeral analysis of this audio file". Runs the local chordotomy analyzer, writes out the key and the chords on a timeline, and explains the harmony when asked. Not for a song named without a recording, link or timeline, a progression typed as text, sheet music, or a melody. Not for precision mode or a transcription MIDI: that is `read-chords`.
+description: This skill should be used when the user wants the chords of a recording, a YouTube (or other yt-dlp-supported) link, or a chordotomy timeline file (`.chords.json`, `.read-chords.json` or `.edited.read-chords.json`) written out or explained, e.g. "what are the chords of song.mp3", "get the chords of this YouTube video <link>", "chord chart for this recording", "what key is this song in", "explain the harmony of song.mp3", "why does the progression in this track work", "find the secondary dominants / borrowed chords in this recording", "Roman-numeral analysis of this audio file". Runs the local chordotomy analyzer, writes out the key and the chords on a timeline, and explains the harmony when asked. Not for a song named without a recording, link or timeline, a progression typed as text, sheet music, or a melody. Not for precision mode or a transcription MIDI, which `read-chords` handles.
 ---
 
 # Extract and explain a song's chords with chordotomy
@@ -17,12 +17,9 @@ Decide what to write from the request:
 
 ## Step 1: Get the timeline
 
-Follow **`references/get-timeline.md`**: it reuses an existing timeline, picks and runs the analyzer, and downloads a URL's audio. It needs two things from here:
+Follow **`references/get-timeline.md`**: it reuses an existing timeline, picks and runs the analyzer, and downloads a URL's audio. It uses the **compact view**, the command in Step 2.
 
-- **Plugin root:** `${CLAUDE_PLUGIN_ROOT}`. If that is a directory with a `pyproject.toml` in it, this skill runs from the chordotomy Claude Code plugin, and that directory is the plugin's own copy of chordotomy. Otherwise (empty, still a `${…}` placeholder, or no `pyproject.toml` there) there is no plugin root.
-- **Compact view:** the command in Step 2.
-
-chordotomy's docs, named below, are in `<plugin root>/docs/` when there is a plugin root, and otherwise at https://github.com/zeikar/chordotomy/tree/main/docs.
+chordotomy's docs, named below, are at https://github.com/zeikar/chordotomy/tree/main/docs.
 
 **A key the user states.** The key line, the numerals, and with them how the chart spells its roots, all come from the timeline's key, so a stated key needs a timeline analyzed in it. This takes precedence over reusing an existing timeline. If the user states a key, or asks to re-analyze in another key, and a timeline already exists, check whether the viewer saved it (`<audio stem>.edited.chords.json`), any segment has `edited: true`, or the engine is `chord-reader`. A split or a merge can leave `edited` false, and only the saved name shows it; a copy renamed after only splits or merges looks untouched, and the new file then holds the chords as first extracted, while the copy itself is left as it is. If any holds, do not re-run `--key`, which extracts the chords again and drops the corrections: tell the user to set the key in the viewer's key select and save a copy, which keeps their corrections, then work from that saved copy, and stop until it exists. If none does, write to a new file next to the audio that names the key, rather than overwriting, e.g. `--key A:min -o "<audio dir>/<stem>.A-minor.chords.json"`. If that keyed file already exists, use it instead of re-running, unless its `generator.engine.name` is `chord-reader`: a reading is used only where its file is named, so leave it in place and write to a free path. `--key` takes `<root>:maj` or `<root>:min`, and flat roots such as `Bb:maj` are accepted. Given only a timeline file with no audio next to it, the viewer is the only way to rekey it.
 
