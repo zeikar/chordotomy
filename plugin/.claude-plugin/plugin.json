@@ -10,6 +10,7 @@
   "homepage": "https://zeikar.dev/chordotomy/",
   "repository": "https://github.com/zeikar/chordotomy",
   "documentationUrl": "https://github.com/zeikar/chordotomy/blob/main/plugin/README.md",
+  "privacyPolicyUrl": "https://github.com/zeikar/chordotomy/blob/main/plugin/README.md#privacy-policy",
   "supportUrl": "https://github.com/zeikar/chordotomy/issues",
   "license": "MIT",
   "keywords": ["music", "harmony", "chords", "chord-recognition", "roman-numerals", "music-theory"]
