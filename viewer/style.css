@@ -932,6 +932,17 @@ body:has(#empty:not([hidden])) .status {
   white-space: nowrap;
 }
 
+.credit {
+  padding: 10px 16px 14px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--pencil);
+}
+
+.credit a {
+  color: inherit;
+}
+
 .dropzone {
   position: fixed;
   inset: 12px;
