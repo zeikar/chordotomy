@@ -68,7 +68,9 @@ model = [
   # criterion to its gate, so the pin is one minor version.
   "beat-this>=1.1,<1.2",
   # 2.4 is the floor of rotary-embedding-torch 0.9.1, which beat-this needs.
-  "torch>=2.4",
+  # lv-chordia 1.1.0's checkpoints are in torch's pre-1.6 format, which torch.load rejects from
+  # 2.16 on unless weights_only=False, and lv-chordia's own loader does not pass that.
+  "torch>=2.4,<2.16",
   # pydub (imported by lv_chordia.mir) needs audioop, removed in Python 3.13.
   "audioop-lts; python_version >= '3.13'",
 ]
