@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Counts a visit, in a hidden frame app.js adds on the published site. Google Analytics runs
+         here so the viewer's own page needs no permission to reach it. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' https://www.googletagmanager.com; connect-src https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; img-src https://*.google-analytics.com https://*.googletagmanager.com; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="robots" content="noindex" />
+    <title>chordotomy viewer: visit counter</title>
+    <script src="visit.js" defer></script>
+  </head>
+  <body></body>
+</html>

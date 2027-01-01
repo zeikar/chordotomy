@@ -95,6 +95,8 @@
   // before anything changes, and unsaved edits go only when the user says so. A recording on its
   // own replaces just the recording, which loses no edit.
   async function takeFiles(list) {
+    // Gone before a file is read: the frame shares this page's origin, so a script in it could look.
+    document.getElementById("visit")?.remove();
     // Copied before the first await: the picker empties its live list right after this call.
     const files = [...list];
     clearMessages();
@@ -1229,4 +1231,14 @@
     dropzone.hidden = true;
     if (event.dataTransfer) takeFiles(event.dataTransfer.files);
   });
+
+  // Google Analytics stays in a frame of its own: on this page it would report clicks on links, and
+  // a timeline's source link names the recording. takeFiles removes it.
+  if (location.hostname === "zeikar.dev") {
+    const visit = document.createElement("iframe");
+    visit.id = "visit";
+    visit.src = "visit.html";
+    visit.hidden = true;
+    document.body.append(visit);
+  }
 })();

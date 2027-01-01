@@ -79,7 +79,7 @@ The charts stay local, in the gitignored `work/`, as the recordings do. ChordWik
 
 ## Re-analysis in the browser, Python as the reference
 
-A corrected chord changes the key estimate, the key regions, the numerals and the roles around it, and the viewer shows that at once. So the viewer runs the harmonic analysis itself, in a JavaScript port. It has to work opened from `file://`, with no build step and a CSP that allows no network, and the alternatives don't fit that. Pyodide would run the Python itself, but it is a large runtime loaded over the network and needs `wasm-unsafe-eval`. A local server would be one more thing to install and run. Saving the edits unanalyzed for the CLI to finish would not show the analysis while editing.
+A corrected chord changes the key estimate, the key regions, the numerals and the roles around it, and the viewer shows that at once. So the viewer runs the harmonic analysis itself, in a JavaScript port. It has to work opened from `file://`, with no build step and a CSP that allows the page no network, and the alternatives don't fit that. Pyodide would run the Python itself, but it is a large runtime loaded over the network and needs `wasm-unsafe-eval`. A local server would be one more thing to install and run. Saving the edits unanalyzed for the CLI to finish would not show the analysis while editing.
 
 The port is small: key estimation and the key regions, numerals and roles, inversions, and the grouping into chord runs. Python stays the reference, and a rule changes there first. The golden vectors make drift a test failure on whichever side changed: pytest fails until the vectors are regenerated from the Python, and node fails until the port agrees with them.
 
@@ -87,9 +87,11 @@ The port is small: key estimation and the key regions, numerals and roles, inver
 
 People will feed it commercial recordings. A hosted upload service would mean storing copyrighted audio, so audio never leaves the machine.
 
+The published viewer counts visits with Google Analytics, and the viewer's own CSP still allows no network. The tag runs in a hidden same-origin frame, `viewer/visit.html`, which has the looser policy to itself and is added only on zeikar.dev. The frame shares the viewer's origin, so a script in it could read the page; the viewer therefore removes it before it reads a file. Loaded on the viewer's page instead, the tag would need that policy there, and its automatic outbound-click event would send the `source.url` link, which names the recording. The price is that clicks and time on the page go uncounted.
+
 ## A source URL, not a downloader
 
-A timeline travels without its recording, so the JSON names where the recording is. The CLI stores the string and never fetches it, and the package takes no yt-dlp dependency, so the analyzer stays an analyzer of files the user already has and carries no downloader's terms-of-service question or release cadence. Through 0.4.0 the `extract-chords` skill fetched a link's audio with yt-dlp; it now asks for a file. The plugin directory's policy has developers verify that they own or control the external resources their software retrieves, which nobody can say of a video site's audio. The viewer shows a plain link, not an embed, because an iframe or the YouTube script would make the page talk to a third party, which the CSP forbids and the README promises against. Only `http(s)` URLs become links, since the JSON is shared, untrusted input.
+A timeline travels without its recording, so the JSON names where the recording is. The CLI stores the string and never fetches it, and the package takes no yt-dlp dependency, so the analyzer stays an analyzer of files the user already has and carries no downloader's terms-of-service question or release cadence. Through 0.4.0 the `extract-chords` skill fetched a link's audio with yt-dlp; it now asks for a file. The plugin directory's policy has developers verify that they own or control the external resources their software retrieves, which nobody can say of a video site's audio. The viewer shows a plain link, not an embed, because an embedded player would tell a third party which recording is open, which the CSP forbids. Only `http(s)` URLs become links, since the JSON is shared, untrusted input.
 
 ## Bass from DSP, not Demucs
 

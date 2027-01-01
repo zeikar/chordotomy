@@ -4,10 +4,11 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!-- The page may load only its own files and play blob: audio: no fetches, fonts or trackers,
-         so a recording opened here cannot leave the browser. -->
+         so a recording opened here cannot leave the browser. The one frame is visit.html, which
+         counts the visit on the published site and is removed before a file is read. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; media-src blob:; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; media-src blob:; frame-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <title>chordotomy viewer: a song's chords, key and Roman numerals</title>
     <meta
